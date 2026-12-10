@@ -12,12 +12,32 @@ export const A4 = {
   ROWS: 5,
   CARDS_PER_SHEET: 10,
   DEFAULT_MARGIN_LEFT_MM: 14.4, // (210 - (85.6*2 + 10)) / 2 = 14.4mm
-  DEFAULT_MARGIN_TOP_MM: 10.5,  // (297 - (54*5 + 6*4)) / 2 = 1.5 -> using 4mm gap: (297 - (270 + 16))/2 = 5.5mm
+  DEFAULT_MARGIN_TOP_MM: 5.5,   // (297 - (54*5 + 4*4)) / 2 = 5.5mm
   DEFAULT_GAP_X_MM: 10,
   DEFAULT_GAP_Y_MM: 4,
 } as const;
 
 export const WALLET_CHARGE_NEW_STUDENT = 2; // ₹2 per unique new student submission
+
+export const FIELD_LABELS: Record<string, string> = {
+  '{{student_name}}': 'Student Name',
+  '{{father_name}}': "Father's Name",
+  '{{class}}': 'Class',
+  '{{section}}': 'Section',
+  '{{roll_number}}': 'Roll Number',
+  '{{admission_number}}': 'Admission No.',
+  '{{dob}}': 'Date of Birth',
+  '{{blood_group}}': 'Blood Group',
+  '{{school_name}}': 'School Name',
+  '{{school_address}}': 'School Address',
+  '{{mobile}}': 'Mobile',
+  '{{session}}': 'Academic Session',
+};
+
+export function formatDynamicFieldLabels(text: string | undefined): string {
+  if (!text) return '';
+  return text.replace(/\{\{[a-z_]+\}\}/g, (match) => FIELD_LABELS[match] || match);
+}
 
 export const DYNAMIC_FIELDS = [
   { token: '{{student_name}}', label: 'Student Name', sample: 'Aarav Mishra' },

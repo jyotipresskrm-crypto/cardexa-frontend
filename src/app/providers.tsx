@@ -2,15 +2,14 @@
 
 import React from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-import { MockStoreProvider } from '@/services/api/mockStore';
 import { AuthProvider } from '@/services/auth/authContext';
+import { GlobalErrorListener } from '@/components/system/GlobalErrorListener';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
-      <MockStoreProvider>
-        <AuthProvider>{children}</AuthProvider>
-      </MockStoreProvider>
+      <GlobalErrorListener />
+      <AuthProvider>{children}</AuthProvider>
     </ToastProvider>
   );
 }

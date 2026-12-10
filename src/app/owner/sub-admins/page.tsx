@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { Badge, Button, Card, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export default function OwnerSubAdminsPage() {
-  const { subAdmins, toggleSubAdminStatus } = useMockStore();
+  const subAdmins = useWalletStore((s) => s.subAdmins);
+  const toggleSubAdminStatus = useWalletStore((s) => s.toggleSubAdminStatus);
   const { toast } = useToast();
 
   return (

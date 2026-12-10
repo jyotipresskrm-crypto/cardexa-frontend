@@ -188,7 +188,6 @@ export interface DesignerElement {
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle?: 'normal' | 'italic';
   letterSpacing?: number;
-  lineSpacing?: number;
   color?: string;
   align?: 'left' | 'center' | 'right';
   // Shape styling

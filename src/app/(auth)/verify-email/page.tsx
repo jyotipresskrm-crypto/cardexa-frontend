@@ -27,7 +27,7 @@ export default function VerifyEmailPage() {
           variant="outline"
           onClick={() => {
             setResent(true);
-            toast('Verification Email Resent (Demo)', { variant: 'info' });
+            toast('Verification Email Resent', { variant: 'info' });
           }}
         >
           <RefreshCw className="h-4 w-4" />

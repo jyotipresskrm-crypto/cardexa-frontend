@@ -3,12 +3,14 @@
 import React from 'react';
 import { Bell, CheckCheck, MessageCircle } from 'lucide-react';
 import { UserRole } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { buildWhatsAppLink } from '@/lib/utils';
 import { Badge, Button, Card, EmptyState, PageHeader } from '@/components/ui/Primitives';
 
 export function NotificationsModule({ role }: { role: UserRole }) {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useMockStore();
+  const notifications = useSystemStore((s) => s.notifications);
+  const markNotificationRead = useSystemStore((s) => s.markNotificationRead);
+  const markAllNotificationsRead = useSystemStore((s) => s.markAllNotificationsRead);
 
   const scoped = notifications.filter(
     (n) => n.roleTarget === role || n.roleTarget === 'all' || role === 'owner'

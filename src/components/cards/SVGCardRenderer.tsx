@@ -1,19 +1,13 @@
 'use client';
 
 import React from 'react';
+import QRCode from 'qrcode';
+import JsBarcode from 'jsbarcode';
 import { CardSideDesign, DesignerElement, IDCardTemplate, School, Student } from '@/types';
 import { CR80 } from '@/constants';
+import { formatDynamicFieldLabels } from '@/constants';
 
-export type ResizeHandleType =
-  | 'nw'
-  | 'n'
-  | 'ne'
-  | 'e'
-  | 'se'
-  | 's'
-  | 'sw'
-  | 'w'
-  | 'rotate';
+export type ResizeHandleType = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
 
 export interface CardRenderData {
   studentName?: string;
@@ -93,73 +87,76 @@ function getStarPoints(x: number, y: number, w: number, h: number): string {
 }
 
 function VectorQR({ x, y, width, height, seed }: { x: number; y: number; width: number; height: number; seed: string }) {
-  const cells = 9;
-  const cellW = width / cells;
-  const cellH = height / cells;
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-
-  const rects: React.ReactNode[] = [];
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      const inCorner =
-        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
-      const isBorder =
-        inCorner &&
-        (r === 0 || r === 2 || r === cells - 1 || r === cells - 3 || c === 0 || c === 2 || c === cells - 1 || c === cells - 3);
-      const isCenter =
-        (r === 1 && c === 1) ||
-        (r === 1 && c === cells - 2) ||
-        (r === cells - 2 && c === 1);
-      const bit = ((hash >> ((r * cells + c) % 24)) & 1) === 1;
-      const filled = isBorder || isCenter || (!inCorner && (bit || (r + c) % 3 === 0));
-      if (filled) {
-        rects.push(
-          <rect
-            key={`${r}-${c}`}
-            x={x + c * cellW}
-            y={y + r * cellH}
-            width={cellW * 0.96}
-            height={cellH * 0.96}
-            fill="#0F172A"
-          />
-        );
+  const payload = seed.trim() || 'CARDEXA-QR';
+  const pathData = React.useMemo(() => {
+    try {
+      const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' });
+      const size = qr.modules.size;
+      const quietModules = 2;
+      const total = size + quietModules * 2;
+      const cellW = width / total;
+      const cellH = height / total;
+      const parts: string[] = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (qr.modules.get(r, c)) {
+            const mx = (x + (c + quietModules) * cellW).toFixed(3);
+            const my = (y + (r + quietModules) * cellH).toFixed(3);
+            parts.push(
+              `M${mx} ${my}h${cellW.toFixed(3)}v${cellH.toFixed(3)}h-${cellW.toFixed(3)}z`
+            );
+          }
+        }
       }
+      return parts.join('');
+    } catch {
+      return '';
     }
-  }
+  }, [x, y, width, height, payload]);
+
   return (
     <g>
       <rect x={x} y={y} width={width} height={height} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth={0.25} rx={0.6} />
-      {rects}
+      {pathData && <path d={pathData} fill="#0F172A" shapeRendering="crispEdges" />}
     </g>
   );
 }
 
 function VectorBarcode({ x, y, width, height, code }: { x: number; y: number; width: number; height: number; code: string }) {
-  const bars = 34;
-  const barW = width / bars;
-  const elements: React.ReactNode[] = [];
-  for (let i = 0; i < bars; i++) {
-    const charCode = code.charCodeAt(i % Math.max(code.length, 1)) || 65;
-    const active = i % 2 === 0 || (charCode + i) % 3 === 0;
-    if (active) {
-      elements.push(
-        <rect
-          key={i}
-          x={x + i * barW}
-          y={y}
-          width={barW * (i % 4 === 0 ? 0.82 : 0.55)}
-          height={height * 0.78}
-          fill="#0F172A"
-        />
-      );
+  const payload = code.trim() || 'CMA-26-0101';
+  const pathData = React.useMemo(() => {
+    try {
+      const out: { encodings?: { data: string }[] } = {};
+      JsBarcode(out, payload, { format: 'CODE128', displayValue: false });
+      const bits = out.encodings?.[0]?.data;
+      if (!bits) return '';
+      const quietModules = 6;
+      const totalModules = bits.length + quietModules * 2;
+      const modW = width / totalModules;
+      const barH = (height * 0.74).toFixed(3);
+      const parts: string[] = [];
+      let runStart = -1;
+      for (let i = 0; i <= bits.length; i++) {
+        const isBar = i < bits.length && bits[i] === '1';
+        if (isBar && runStart === -1) {
+          runStart = i;
+        } else if (!isBar && runStart !== -1) {
+          const bx = (x + (runStart + quietModules) * modW).toFixed(3);
+          const bw = ((i - runStart) * modW).toFixed(3);
+          parts.push(`M${bx} ${y.toFixed(3)}h${bw}v${barH}h-${bw}z`);
+          runStart = -1;
+        }
+      }
+      return parts.join('');
+    } catch {
+      return '';
     }
-  }
+  }, [x, y, width, height, payload]);
+
   return (
     <g>
-      {elements}
+      <rect x={x} y={y} width={width} height={height * 0.78} fill="#FFFFFF" />
+      {pathData && <path d={pathData} fill="#0F172A" shapeRendering="crispEdges" />}
       <text
         x={x + width / 2}
         y={y + height * 0.97}
@@ -168,7 +165,7 @@ function VectorBarcode({ x, y, width, height, code }: { x: number; y: number; wi
         fontFamily="monospace"
         fill="#334155"
       >
-        {code}
+        {payload}
       </text>
     </g>
   );
@@ -253,23 +250,7 @@ function WatermarkStamp({
   );
 }
 
-export function SVGCardRenderer({
-  template,
-  side = 'front',
-  data,
-  showRawPlaceholders = false,
-  selectedElementId,
-  onSelectElement,
-  onElementPointerDown,
-  onTextDoubleClick,
-  onResizePointerDown,
-  snapGuides,
-  showGrid = false,
-  showGuidelines = false,
-  showAlignmentGuides = true,
-  className,
-  style,
-}: {
+export interface SVGCardRendererProps {
   template: IDCardTemplate;
   side?: 'front' | 'back';
   data?: CardRenderData;
@@ -277,7 +258,6 @@ export function SVGCardRenderer({
   selectedElementId?: string | null;
   onSelectElement?: (id: string | null) => void;
   onElementPointerDown?: (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => void;
-  onTextDoubleClick?: (el: DesignerElement) => void;
   onResizePointerDown?: (
     e: React.PointerEvent<SVGElement>,
     el: DesignerElement,
@@ -285,11 +265,24 @@ export function SVGCardRenderer({
   ) => void;
   snapGuides?: { x?: number | null; y?: number | null };
   showGrid?: boolean;
-  showGuidelines?: boolean;
-  showAlignmentGuides?: boolean;
   className?: string;
   style?: React.CSSProperties;
-}) {
+}
+
+export const SVGCardRenderer = React.memo(function SVGCardRenderer({
+  template,
+  side = 'front',
+  data,
+  showRawPlaceholders = false,
+  selectedElementId,
+  onSelectElement,
+  onElementPointerDown,
+  onResizePointerDown,
+  snapGuides,
+  showGrid = false,
+  className,
+  style,
+}: SVGCardRendererProps) {
   const isVertical = template.orientation === 'vertical';
   const cardW = isVertical ? CR80.VERTICAL_WIDTH_MM : CR80.HORIZONTAL_WIDTH_MM;
   const cardH = isVertical ? CR80.VERTICAL_HEIGHT_MM : CR80.HORIZONTAL_HEIGHT_MM;
@@ -427,7 +420,7 @@ export function SVGCardRenderer({
       );
     } else if (el.type === 'text') {
       const displayText = showRawPlaceholders
-        ? el.text || ''
+        ? formatDynamicFieldLabels(el.text)
         : resolveDynamicText(el.text, resolvedData);
       const anchor =
         el.align === 'center' ? 'middle' : el.align === 'right' ? 'end' : 'start';
@@ -459,15 +452,7 @@ export function SVGCardRenderer({
             fill={el.color || '#0F172A'}
             opacity={el.opacity ?? 1}
           >
-            {displayText.split(/\r?\n/).map((line, index) => (
-              <tspan
-                key={`${el.id}-line-${index}`}
-                x={textX}
-                dy={index === 0 ? 0 : (el.fontSize || 3.2) * (el.lineSpacing || 1.2)}
-              >
-                {line}
-              </tspan>
-            ))}
+            {displayText}
           </text>
         </g>
       );
@@ -596,12 +581,6 @@ export function SVGCardRenderer({
             onSelectElement(el.id);
           }
         }}
-        onDoubleClick={(e) => {
-          if (el.type === "text" && onTextDoubleClick) {
-            e.stopPropagation();
-            onTextDoubleClick(el);
-          }
-        }}
         style={{
           cursor: onElementPointerDown && !el.locked ? 'move' : onSelectElement ? 'pointer' : 'default',
         }}
@@ -611,7 +590,7 @@ export function SVGCardRenderer({
     );
   };
 
-  /** Renders eight-way resize handles and a rotation handle above all layers */
+  /** Renders interactive Canva-style 8-direction Resize Handles + Rotation Handle above all layers */
   const renderSelectionOverlay = (el: DesignerElement) => {
     const pad = 0.45;
     const x1 = el.x - pad;
@@ -622,15 +601,18 @@ export function SVGCardRenderer({
     const cy = el.y + el.height / 2;
     const transform = el.rotation ? `rotate(${el.rotation} ${cx} ${cy})` : undefined;
 
-    const handles: { id: Exclude<ResizeHandleType, 'rotate'>; x: number; y: number; cursor: string }[] = [
+    const corners: { id: ResizeHandleType; x: number; y: number; cursor: string }[] = [
       { id: 'nw', x: x1, y: y1, cursor: 'nwse-resize' },
-      { id: 'n', x: x1 + w / 2, y: y1, cursor: 'ns-resize' },
       { id: 'ne', x: x1 + w, y: y1, cursor: 'nesw-resize' },
-      { id: 'e', x: x1 + w, y: y1 + h / 2, cursor: 'ew-resize' },
       { id: 'se', x: x1 + w, y: y1 + h, cursor: 'nwse-resize' },
-      { id: 's', x: x1 + w / 2, y: y1 + h, cursor: 'ns-resize' },
       { id: 'sw', x: x1, y: y1 + h, cursor: 'nesw-resize' },
-      { id: 'w', x: x1, y: y1 + h / 2, cursor: 'ew-resize' },
+    ];
+
+    const edges: { id: ResizeHandleType; x: number; y: number; rw: number; rh: number; cursor: string }[] = [
+      { id: 'n', x: cx - 1.8, y: y1 - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
+      { id: 's', x: cx - 1.8, y: y1 + h - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
+      { id: 'w', x: x1 - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
+      { id: 'e', x: x1 + w - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
     ];
 
     const rotY = y1 - 4.2;
@@ -675,8 +657,38 @@ export function SVGCardRenderer({
               <circle cx={cx} cy={rotY} r={0.38} fill="#4F46E5" />
             </g>
 
-            {/* Resize Handles */}
-            {handles.map((corner) => (
+            {/* 4 Side Edge Resize Pills (stretch W or H directly) */}
+            {edges.map((edge) => (
+              <g
+                key={edge.id}
+                style={{ cursor: edge.cursor }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onResizePointerDown(e, el, edge.id);
+                }}
+              >
+                <rect
+                  x={edge.x - 1}
+                  y={edge.y - 1}
+                  width={edge.rw + 2}
+                  height={edge.rh + 2}
+                  fill="transparent"
+                />
+                <rect
+                  x={edge.x}
+                  y={edge.y}
+                  width={edge.rw}
+                  height={edge.rh}
+                  rx={0.55}
+                  fill="#FFFFFF"
+                  stroke="#4F46E5"
+                  strokeWidth={0.38}
+                />
+              </g>
+            ))}
+
+            {/* 4 Corner Resize Circles (diagonal resize) */}
+            {corners.map((corner) => (
               <g
                 key={corner.id}
                 style={{ cursor: corner.cursor }}
@@ -831,30 +843,13 @@ export function SVGCardRenderer({
                 strokeWidth={0.15}
               />
             ))}
-          </g>
-        )}
-
-        {showGuidelines && (
-          <g
-            pointerEvents="none"
-            stroke="#0EA5E9"
-            strokeWidth={0.1}
-            strokeDasharray="1.5 1"
-            opacity={0.45}
-          >
-            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} />
-            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} />
-            <line x1={2} y1={0} x2={2} y2={cardH} />
-            <line x1={cardW - 2} y1={0} x2={cardW - 2} y2={cardH} />
-            <line x1={0} y1={2} x2={cardW} y2={2} />
-            <line x1={0} y1={cardH - 2} x2={cardW} y2={cardH - 2} />
+            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
+            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
           </g>
         )}
 
         {/* Smart Center / Edge Snap Alignment Guides */}
-        {showAlignmentGuides &&
-          snapGuides?.x !== null &&
-          snapGuides?.x !== undefined && (
+        {snapGuides?.x !== null && snapGuides?.x !== undefined && (
           <line
             x1={snapGuides.x}
             y1={0}
@@ -866,9 +861,7 @@ export function SVGCardRenderer({
             pointerEvents="none"
           />
         )}
-        {showAlignmentGuides &&
-          snapGuides?.y !== null &&
-          snapGuides?.y !== undefined && (
+        {snapGuides?.y !== null && snapGuides?.y !== undefined && (
           <line
             x1={0}
             y1={snapGuides.y}
@@ -886,4 +879,4 @@ export function SVGCardRenderer({
       {selectedEl && renderSelectionOverlay(selectedEl)}
     </svg>
   );
-}
+});

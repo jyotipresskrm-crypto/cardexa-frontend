@@ -5,11 +5,11 @@ import { Badge, Card, PageHeader } from '@/components/ui/Primitives';
 const MATRIX = [
   { capability: 'Manage Platform Admins & Wallets', owner: 'Full', admin: 'None', subAdmin: 'None', school: 'None' },
   { capability: 'Approve Recharge Requests & Pricing', owner: 'Full', admin: 'Request Only', subAdmin: 'None', school: 'None' },
-  { capability: 'Register Schools & Portal Tokens', owner: 'Full', admin: 'Own Tenant', subAdmin: 'If Assigned', school: 'None' },
-  { capability: 'Submit Student Data & Photo', owner: 'Full', admin: 'Own Tenant', subAdmin: 'If Assigned', school: 'Token Portal Only' },
-  { capability: 'Approve / Reject Student Data', owner: 'Full', admin: 'Own Tenant', subAdmin: 'If Authorized', school: 'None' },
-  { capability: 'SVG Designer & A4 Print Center', owner: 'Full', admin: 'Own Tenant', subAdmin: 'If Assigned', school: 'Preview Only' },
-  { capability: 'Platform Settings & Audit Logs', owner: 'Full', admin: 'None', subAdmin: 'None', school: 'None' },
+  { capability: 'Register Schools & Form Links', owner: 'Full', admin: 'Own Press', subAdmin: 'If Assigned', school: 'None' },
+  { capability: 'Submit Student Data & Photo', owner: 'Full', admin: 'Own Press', subAdmin: 'If Assigned', school: 'School Form Link Only' },
+  { capability: 'Approve / Reject Student Data', owner: 'Full', admin: 'Own Press', subAdmin: 'If Authorized', school: 'None' },
+  { capability: 'ID Card Designer & A4 Print Center', owner: 'Full', admin: 'Own Press', subAdmin: 'If Assigned', school: 'Preview Only' },
+  { capability: 'Platform Settings & Activity History', owner: 'Full', admin: 'None', subAdmin: 'None', school: 'None' },
 ];
 
 export default function OwnerPermissionsPage() {
@@ -17,12 +17,12 @@ export default function OwnerPermissionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Platform Role & Permission Controls"
-        description="Global RBAC specification enforced across Owner, Admin, Sub-Admin, and School Portal roles."
+        description="Staff and school access permissions enforced across Owner, Admin, Sub-Admin, and School Portal accounts."
       />
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-brand-600" />
-          <h2 className="text-sm font-bold text-slate-900">RBAC Enforcement Matrix</h2>
+          <h2 className="text-sm font-bold text-slate-900">Staff Access Controls</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

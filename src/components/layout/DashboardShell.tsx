@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Users,
@@ -28,7 +27,9 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '@/services/auth/authContext';
-import { useMockStore } from '@/services/api/mockStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { cn, formatINR } from '@/lib/utils';
 import { Button, Card, ConfirmDialog } from '@/components/ui/Primitives';
 
@@ -79,21 +80,35 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, getRoleHomePath } = useAuth();
-  const { admins, notifications } = useMockStore();
+  const { user, isAuthLoading, logout, getRoleHomePath } = useAuth();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const notifications = useSystemStore((s) => s.notifications);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
-  const activeAdmin = admins.find((a) => a.id === (user?.adminId || 'adm-1')) || admins[0];
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.replace('/login');
+    }
+  }, [isAuthLoading, user, router]);
 
-  // Strict Panel Isolation Guard:
-  // Admin cannot access Owner panel; School cannot access Owner or Admin panels.
+  if (isAuthLoading || !user) {
+    return null;
+  }
+
+  const activeAdmin = activeAdminId
+    ? admins.find((a) => a.id === activeAdminId)
+    : undefined;
+
+  // Strict Panel Isolation Guard (fail-closed):
+  // Owner, Admin, Sub-Admin, and School panels are strictly isolated.
   const isUnauthorizedRole =
-    Boolean(user) &&
-    ((role === 'owner' && user?.role !== 'owner') ||
-      (role === 'admin' && user?.role === 'school'));
+    (role === 'owner' && user.role !== 'owner') ||
+    (role === 'admin' && user.role !== 'admin') ||
+    (role === 'sub_admin' && user.role !== 'sub_admin');
 
-  if (isUnauthorizedRole && user) {
+  if (isUnauthorizedRole) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
         <Card className="max-w-md w-full p-7 text-center space-y-4">
@@ -286,15 +301,12 @@ export function DashboardShell({
           </div>
         </header>
 
-        <motion.main
+        <main
           key={pathname}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto"
+          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto animate-fadeIn"
         >
           {children}
-        </motion.main>
+        </main>
       </div>
 
       <ConfirmDialog

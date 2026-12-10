@@ -4,21 +4,52 @@ import React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { FlippableIDCard } from '@/components/cards/FlippableIDCard';
-import { Badge, Button, Card, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
 
 export default function AdminStudentDetailPage() {
   const params = useParams<{ id: string }>();
-  const { students, schools, templates, bulkUpdateStudentStatus } = useMockStore();
+  const students = useStudentStore((s) => s.students);
+  const bulkUpdateStudentStatus = useStudentStore((s) => s.bulkUpdateStudentStatus);
+  const schools = useSchoolStore((s) => s.schools);
+  const templates = useTemplateStore((s) => s.templates);
   const { toast } = useToast();
 
-  const student = students.find((s) => s.id === params?.id) || students[0];
-  const school = schools.find((s) => s.id === student.schoolId) || schools[0];
-  const template =
-    templates.find((t) => t.id === school.assignedTemplateId) || templates[0];
+  const student = students.find((s) => s.id === params?.id);
+  const school = student ? schools.find((s) => s.id === student.schoolId) : undefined;
+  const template = school
+    ? templates.find((t) => t.id === school.assignedTemplateId)
+    : undefined;
+
+  if (!student || !school || !template) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/admin/students"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Students
+        </Link>
+        <EmptyState
+          title="Student Record Not Found"
+          description="This student record does not exist or may have been removed."
+          action={
+            <Link
+              href="/admin/students"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+            >
+              Return to Students
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

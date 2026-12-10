@@ -45,3 +45,7 @@ next-env.d.ts
 .turbo
 .swc
 all_code.txt
+
+# server logs
+/logs/
+

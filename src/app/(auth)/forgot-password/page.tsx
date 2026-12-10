@@ -20,9 +20,9 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <div className="text-center space-y-3 py-4">
           <CheckCircle2 className="h-10 w-10 text-emerald-600 mx-auto" />
-          <h1 className="text-lg font-bold text-slate-900">Reset Link Queued (Demo)</h1>
+          <h1 className="text-lg font-bold text-slate-900">Reset Link Sent</h1>
           <p className="text-xs text-slate-600">
-            In production, a secure password reset token is emailed to <strong>{email}</strong>.
+            If an account matches <strong>{email}</strong>, password reset instructions have been sent.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <Link

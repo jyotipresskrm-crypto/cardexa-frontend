@@ -3,12 +3,33 @@
 import React from 'react';
 import Link from 'next/link';
 import { Building2, GraduationCap, ClipboardList, ShieldCheck } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
-import { Badge, Card, PageHeader, StatCard } from '@/components/ui/Primitives';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useAuth } from '@/services/auth/authContext';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
+import { Badge, Card, EmptyState, PageHeader, StatCard } from '@/components/ui/Primitives';
 
 export default function SubAdminDashboardPage() {
-  const { subAdmins, schools, students, orders } = useMockStore();
-  const activeSub = subAdmins[0];
+  const { user } = useAuth();
+  const activeAdminId = useActiveAdminId();
+  const subAdmins = useWalletStore((s) => s.subAdmins);
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const orders = useOrderStore((s) => s.orders);
+  const activeSub =
+    subAdmins.find((s) => s.id === user?.id) ||
+    subAdmins.find((s) => s.adminId === activeAdminId);
+
+  if (!activeSub) {
+    return (
+      <EmptyState
+        title="Sub-Admin Profile Not Found"
+        description="Your operator profile could not be loaded. Please sign in again."
+      />
+    );
+  }
   const mySchools = schools.filter((s) => s.adminId === activeSub.adminId);
   const myStudents = students.filter((s) => s.adminId === activeSub.adminId);
   const myOrders = orders.filter((o) => o.adminId === activeSub.adminId);

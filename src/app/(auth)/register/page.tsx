@@ -7,7 +7,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { UserPlus } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSystemStore } from '@/stores/useSystemStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Button, Card, FieldLabel, inputClass } from '@/components/ui/Primitives';
 
@@ -23,7 +24,8 @@ type RegisterValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { settings, createAdmin } = useMockStore();
+  const settings = useSystemStore((s) => s.settings);
+  const createAdmin = useWalletStore((s) => s.createAdmin);
   const { toast } = useToast();
 
   const {
@@ -49,8 +51,8 @@ export default function RegisterPage() {
     );
   }
 
-  const onSubmit = (values: RegisterValues) => {
-    createAdmin({
+  const onSubmit = async (values: RegisterValues) => {
+    await createAdmin({
       name: values.name,
       pressName: values.pressName,
       email: values.email,
@@ -59,7 +61,7 @@ export default function RegisterPage() {
       status: 'Pending',
       walletBalance: 0,
     });
-    toast('Registration Submitted (Demo)', {
+    toast('Registration Submitted', {
       description: 'Please verify your email address. Account status is Pending Owner approval.',
       variant: 'success',
     });

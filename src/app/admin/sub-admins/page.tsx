@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { ModulePermission, SubAdminPermissions } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { DEFAULT_SUB_ADMIN_PERMISSIONS } from '@/services/api/mockData';
 import { useToast } from '@/components/ui/ToastProvider';
 import {
@@ -27,11 +28,16 @@ const MODULES: { key: keyof Pick<SubAdminPermissions, 'schools' | 'students' | '
 ];
 
 export default function AdminSubAdminsPage() {
-  const { subAdmins, createSubAdmin, updateSubAdminPermissions, toggleSubAdminStatus } =
-    useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const subAdmins = useWalletStore((s) => s.subAdmins);
+  const createSubAdmin = useWalletStore((s) => s.createSubAdmin);
+  const updateSubAdminPermissions = useWalletStore((s) => s.updateSubAdminPermissions);
+  const toggleSubAdminStatus = useWalletStore((s) => s.toggleSubAdminStatus);
   const { toast } = useToast();
 
-  const mySubAdmins = subAdmins.filter((s) => s.adminId === 'adm-1');
+  const activeAdmin = admins.find((a) => a.id === activeAdminId);
+  const mySubAdmins = activeAdminId ? subAdmins.filter((s) => s.adminId === activeAdminId) : [];
   const [selectedId, setSelectedId] = useState<string>(mySubAdmins[0]?.id || '');
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', mobile: '' });
@@ -65,11 +71,12 @@ export default function AdminSubAdminsPage() {
     toast('Permission Updated', { variant: 'info' });
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const created = createSubAdmin({
-      adminId: 'adm-1',
-      adminName: 'Aarav Sharma',
+    if (!activeAdminId) return;
+    const created = await createSubAdmin({
+      adminId: activeAdminId,
+      adminName: activeAdmin?.name || 'Admin',
       name: form.name,
       email: form.email,
       mobile: form.mobile,
@@ -103,24 +110,29 @@ export default function AdminSubAdminsPage() {
           {mySubAdmins.map((sub) => (
             <div
               key={sub.id}
-              onClick={() => setSelectedId(sub.id)}
-              className={`rounded-xl border p-3 cursor-pointer transition ${
+              className={`rounded-xl border p-3 transition ${
                 selected?.id === sub.id
                   ? 'border-brand-500 bg-brand-50/70'
                   : 'border-slate-200 hover:bg-slate-50'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-900">{sub.name}</p>
-                <Badge variant={statusBadgeVariant(sub.status)}>{sub.status}</Badge>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">{sub.email}</p>
+              <button
+                type="button"
+                onClick={() => setSelectedId(sub.id)}
+                className="w-full text-left cursor-pointer"
+                aria-label={`Select operator ${sub.name}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900">{sub.name}</p>
+                  <Badge variant={statusBadgeVariant(sub.status)}>{sub.status}</Badge>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">{sub.email}</p>
+              </button>
               <div className="mt-2 flex justify-end">
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={() => {
                     toggleSubAdminStatus(sub.id);
                     toast('Operator Status Toggled', { variant: 'info' });
                   }}
