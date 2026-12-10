@@ -4,7 +4,16 @@ import React from 'react';
 import { CardSideDesign, DesignerElement, IDCardTemplate, School, Student } from '@/types';
 import { CR80 } from '@/constants';
 
-export type ResizeHandleType = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
+export type ResizeHandleType =
+  | 'nw'
+  | 'n'
+  | 'ne'
+  | 'e'
+  | 'se'
+  | 's'
+  | 'sw'
+  | 'w'
+  | 'rotate';
 
 export interface CardRenderData {
   studentName?: string;
@@ -252,9 +261,12 @@ export function SVGCardRenderer({
   selectedElementId,
   onSelectElement,
   onElementPointerDown,
+  onTextDoubleClick,
   onResizePointerDown,
   snapGuides,
   showGrid = false,
+  showGuidelines = false,
+  showAlignmentGuides = true,
   className,
   style,
 }: {
@@ -265,6 +277,7 @@ export function SVGCardRenderer({
   selectedElementId?: string | null;
   onSelectElement?: (id: string | null) => void;
   onElementPointerDown?: (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => void;
+  onTextDoubleClick?: (el: DesignerElement) => void;
   onResizePointerDown?: (
     e: React.PointerEvent<SVGElement>,
     el: DesignerElement,
@@ -272,6 +285,8 @@ export function SVGCardRenderer({
   ) => void;
   snapGuides?: { x?: number | null; y?: number | null };
   showGrid?: boolean;
+  showGuidelines?: boolean;
+  showAlignmentGuides?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -444,7 +459,15 @@ export function SVGCardRenderer({
             fill={el.color || '#0F172A'}
             opacity={el.opacity ?? 1}
           >
-            {displayText}
+            {displayText.split(/\r?\n/).map((line, index) => (
+              <tspan
+                key={`${el.id}-line-${index}`}
+                x={textX}
+                dy={index === 0 ? 0 : (el.fontSize || 3.2) * (el.lineSpacing || 1.2)}
+              >
+                {line}
+              </tspan>
+            ))}
           </text>
         </g>
       );
@@ -573,6 +596,12 @@ export function SVGCardRenderer({
             onSelectElement(el.id);
           }
         }}
+        onDoubleClick={(e) => {
+          if (el.type === "text" && onTextDoubleClick) {
+            e.stopPropagation();
+            onTextDoubleClick(el);
+          }
+        }}
         style={{
           cursor: onElementPointerDown && !el.locked ? 'move' : onSelectElement ? 'pointer' : 'default',
         }}
@@ -582,7 +611,7 @@ export function SVGCardRenderer({
     );
   };
 
-  /** Renders interactive Canva-style 8-direction Resize Handles + Rotation Handle above all layers */
+  /** Renders eight-way resize handles and a rotation handle above all layers */
   const renderSelectionOverlay = (el: DesignerElement) => {
     const pad = 0.45;
     const x1 = el.x - pad;
@@ -593,18 +622,15 @@ export function SVGCardRenderer({
     const cy = el.y + el.height / 2;
     const transform = el.rotation ? `rotate(${el.rotation} ${cx} ${cy})` : undefined;
 
-    const corners: { id: ResizeHandleType; x: number; y: number; cursor: string }[] = [
+    const handles: { id: Exclude<ResizeHandleType, 'rotate'>; x: number; y: number; cursor: string }[] = [
       { id: 'nw', x: x1, y: y1, cursor: 'nwse-resize' },
+      { id: 'n', x: x1 + w / 2, y: y1, cursor: 'ns-resize' },
       { id: 'ne', x: x1 + w, y: y1, cursor: 'nesw-resize' },
+      { id: 'e', x: x1 + w, y: y1 + h / 2, cursor: 'ew-resize' },
       { id: 'se', x: x1 + w, y: y1 + h, cursor: 'nwse-resize' },
+      { id: 's', x: x1 + w / 2, y: y1 + h, cursor: 'ns-resize' },
       { id: 'sw', x: x1, y: y1 + h, cursor: 'nesw-resize' },
-    ];
-
-    const edges: { id: ResizeHandleType; x: number; y: number; rw: number; rh: number; cursor: string }[] = [
-      { id: 'n', x: cx - 1.8, y: y1 - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
-      { id: 's', x: cx - 1.8, y: y1 + h - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
-      { id: 'w', x: x1 - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
-      { id: 'e', x: x1 + w - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
+      { id: 'w', x: x1, y: y1 + h / 2, cursor: 'ew-resize' },
     ];
 
     const rotY = y1 - 4.2;
@@ -649,38 +675,8 @@ export function SVGCardRenderer({
               <circle cx={cx} cy={rotY} r={0.38} fill="#4F46E5" />
             </g>
 
-            {/* 4 Side Edge Resize Pills (stretch W or H directly) */}
-            {edges.map((edge) => (
-              <g
-                key={edge.id}
-                style={{ cursor: edge.cursor }}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  onResizePointerDown(e, el, edge.id);
-                }}
-              >
-                <rect
-                  x={edge.x - 1}
-                  y={edge.y - 1}
-                  width={edge.rw + 2}
-                  height={edge.rh + 2}
-                  fill="transparent"
-                />
-                <rect
-                  x={edge.x}
-                  y={edge.y}
-                  width={edge.rw}
-                  height={edge.rh}
-                  rx={0.55}
-                  fill="#FFFFFF"
-                  stroke="#4F46E5"
-                  strokeWidth={0.38}
-                />
-              </g>
-            ))}
-
-            {/* 4 Corner Resize Circles (diagonal resize) */}
-            {corners.map((corner) => (
+            {/* Resize Handles */}
+            {handles.map((corner) => (
               <g
                 key={corner.id}
                 style={{ cursor: corner.cursor }}
@@ -835,13 +831,30 @@ export function SVGCardRenderer({
                 strokeWidth={0.15}
               />
             ))}
-            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
-            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
+          </g>
+        )}
+
+        {showGuidelines && (
+          <g
+            pointerEvents="none"
+            stroke="#0EA5E9"
+            strokeWidth={0.1}
+            strokeDasharray="1.5 1"
+            opacity={0.45}
+          >
+            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} />
+            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} />
+            <line x1={2} y1={0} x2={2} y2={cardH} />
+            <line x1={cardW - 2} y1={0} x2={cardW - 2} y2={cardH} />
+            <line x1={0} y1={2} x2={cardW} y2={2} />
+            <line x1={0} y1={cardH - 2} x2={cardW} y2={cardH - 2} />
           </g>
         )}
 
         {/* Smart Center / Edge Snap Alignment Guides */}
-        {snapGuides?.x !== null && snapGuides?.x !== undefined && (
+        {showAlignmentGuides &&
+          snapGuides?.x !== null &&
+          snapGuides?.x !== undefined && (
           <line
             x1={snapGuides.x}
             y1={0}
@@ -853,7 +866,9 @@ export function SVGCardRenderer({
             pointerEvents="none"
           />
         )}
-        {snapGuides?.y !== null && snapGuides?.y !== undefined && (
+        {showAlignmentGuides &&
+          snapGuides?.y !== null &&
+          snapGuides?.y !== undefined && (
           <line
             x1={0}
             y1={snapGuides.y}

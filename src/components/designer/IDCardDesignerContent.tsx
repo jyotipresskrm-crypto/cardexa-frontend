@@ -16,6 +16,8 @@ import {
   Barcode,
   Trash2,
   Copy,
+  ClipboardPaste,
+  Scissors,
   Lock,
   Unlock,
   Eye,
@@ -23,6 +25,10 @@ import {
   Save,
   Download,
   Grid,
+  Ruler,
+  ScanLine,
+  Crosshair,
+  Magnet,
   FlipHorizontal,
   ArrowUp,
   ArrowDown,
@@ -46,9 +52,18 @@ import {
   Palette,
   Bold,
   Italic,
-  RotateCw,
   Plus,
   MousePointerClick,
+  MapPin,
+  Phone,
+  House,
+  MessageCircle,
+  Mail,
+  Globe,
+  CalendarDays,
+  ShieldAlert,
+  UserRound,
+  Building2,
 } from "lucide-react";
 import {
   CardOrientation,
@@ -80,7 +95,143 @@ const QUICK_SWATCHES = [
   "#EC4899",
   "#E2E8F0",
   "#FEF3C7",
+  "#000000",
+  "#64748B",
+  "#B91C1C",
+  "#F97316",
+  "#F59E0B",
+  "#84CC16",
+  "#22C55E",
+  "#14B8A6",
+  "#06B6D4",
+  "#0EA5E9",
+  "#3B82F6",
+  "#6366F1",
+  "#A855F7",
+  "#D946EF",
+  "#F43F5E",
+  "#FCA5A5",
+  "#FDBA74",
+  "#FDE047",
+  "#BEF264",
+  "#86EFAC",
+  "#5EEAD4",
+  "#7DD3FC",
+  "#93C5FD",
+  "#A5B4FC",
+  "#C4B5FD",
+  "#F0ABFC",
+  "#FDA4AF",
 ];
+
+const MULTICOLOR_SWATCH_STYLE: React.CSSProperties = {
+  background:
+    "conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)",
+};
+
+const normalizeHexColor = (value: string) => {
+  const hex = value.trim().toUpperCase();
+  if (/^#[0-9A-F]{3}$/.test(hex)) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
+  }
+  return /^#[0-9A-F]{6}$/.test(hex) ? hex : null;
+};
+
+const parseColorValue = (value: string) => {
+  const hex = normalizeHexColor(value);
+  if (hex) return { hex, opacity: 1 };
+
+  const rgba = value.match(
+    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i,
+  );
+  if (!rgba) return { hex: "#000000", opacity: 1 };
+
+  const channels = rgba.slice(1, 4).map((channel) =>
+    Math.min(255, Number(channel)),
+  );
+  const colorHex = `#${channels
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`.toUpperCase();
+  return {
+    hex: colorHex,
+    opacity: Math.min(1, Number(rgba[4] ?? 1)),
+  };
+};
+
+const isInfoIcon = (element: DesignerElement) =>
+  element.type === "svg" && element.label.includes(" Icon");
+
+const getElementColorValue = (element: DesignerElement) =>
+  element.type === "text"
+    ? element.color || "#000000"
+    : element.type === "line"
+      ? element.stroke || "#000000"
+      : isInfoIcon(element)
+        ? element.color || "#1E3A8A"
+        : element.fill || "#FFFFFF";
+
+const CARD_INFO_ICONS = [
+  {
+    label: "Location",
+    icon: MapPin,
+    paths:
+      '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  },
+  {
+    label: "Phone",
+    icon: Phone,
+    paths:
+      '<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.7L7.1 10.3a16 16 0 0 0 6 6l1.9-1.9a2 2 0 0 1 1.7-.6l3 .5a2 2 0 0 1 1.7 2Z"/>',
+  },
+  {
+    label: "Address",
+    icon: House,
+    paths:
+      '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/>',
+  },
+  {
+    label: "WhatsApp",
+    icon: MessageCircle,
+    paths:
+      '<path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.5 8.5c.7 3 2 4.3 5 5l1-1 2 1c-.2 1.2-1 2-2.2 2-3.5-.5-6.3-3.3-6.8-6.8 0-1.2.8-2 2-2.2l1 2-1 1Z"/>',
+  },
+  {
+    label: "Email",
+    icon: Mail,
+    paths:
+      '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  },
+  {
+    label: "Website",
+    icon: Globe,
+    paths:
+      '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20"/><path d="M12 2a15 15 0 0 0 0 20"/>',
+  },
+  {
+    label: "Date of Birth",
+    icon: CalendarDays,
+    paths:
+      '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+  },
+  {
+    label: "Emergency",
+    icon: ShieldAlert,
+    paths:
+      '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  },
+  {
+    label: "Person",
+    icon: UserRound,
+    paths:
+      '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+  },
+  {
+    label: "School",
+    icon: Building2,
+    paths:
+      '<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/>',
+  },
+] as const;
 
 const FONT_FAMILIES = [
   { label: "Inter (Modern)", value: "Inter, Arial, sans-serif" },
@@ -139,6 +290,78 @@ const CARD_THEMES = [
     accent: "#6366F1",
     grad: true,
   },
+  {
+    name: "Ocean Teal",
+    bg: "#F0FDFA",
+    from: "#CCFBF1",
+    to: "#F0FDFA",
+    accent: "#0F766E",
+    grad: true,
+  },
+  {
+    name: "Violet Bloom",
+    bg: "#FAF5FF",
+    from: "#EDE9FE",
+    to: "#FAF5FF",
+    accent: "#7C3AED",
+    grad: true,
+  },
+  {
+    name: "Rose Quartz",
+    bg: "#FFF1F2",
+    from: "#FFE4E6",
+    to: "#FFF1F2",
+    accent: "#BE123C",
+    grad: true,
+  },
+  {
+    name: "Sunset Coral",
+    bg: "#FFF7ED",
+    from: "#FFEDD5",
+    to: "#FFF7ED",
+    accent: "#EA580C",
+    grad: true,
+  },
+  {
+    name: "Arctic Blue",
+    bg: "#F0F9FF",
+    from: "#E0F2FE",
+    to: "#F0F9FF",
+    accent: "#0369A1",
+    grad: true,
+  },
+  {
+    name: "Forest Sage",
+    bg: "#F7FEE7",
+    from: "#ECFCCB",
+    to: "#F7FEE7",
+    accent: "#4D7C0F",
+    grad: true,
+  },
+  {
+    name: "Midnight Gold",
+    bg: "#1C1917",
+    from: "#292524",
+    to: "#44403C",
+    accent: "#FBBF24",
+    grad: true,
+  },
+  {
+    name: "Aqua Mint",
+    bg: "#ECFEFF",
+    from: "#CFFAFE",
+    to: "#ECFEFF",
+    accent: "#0891B2",
+    grad: true,
+  },
+  {
+    name: "Charcoal Ruby",
+    bg: "#18181B",
+    from: "#27272A",
+    to: "#3F3F46",
+    accent: "#F43F5E",
+    grad: true,
+  },
 ];
 
 type LeftToolTab =
@@ -178,7 +401,7 @@ type PointerAction =
       centerY: number;
     };
 
-export function IDCardDesigner({
+export function IDCardDesignerContent({
   initialTemplateId,
   lockedSchoolId,
 }: {
@@ -188,6 +411,15 @@ export function IDCardDesigner({
   const { templates, schools, students, saveTemplate } = useMockStore();
   const [pickerMode, setPickerMode] = useState<"square" | "wheel">("square");
   const [hexDraft, setHexDraft] = useState("");
+  const [pickerDraftColor, setPickerDraftColor] = useState<string | null>(null);
+  const [recentColors, setRecentColors] = useState<string[]>([]);
+  const [showNewTemplateOptions, setShowNewTemplateOptions] = useState(false);
+  const [copiedElement, setCopiedElement] = useState<DesignerElement | null>(
+    null,
+  );
+  const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const pendingPickerColorRef = useRef<string | null>(null);
   const { toast } = useToast();
 
   const [selectedTemplateId, setSelectedTemplateId] = useState(
@@ -208,22 +440,36 @@ export function IDCardDesigner({
   );
   useEffect(() => {
     setHexDraft("");
+    setPickerDraftColor(null);
+    pendingPickerColorRef.current = null;
   }, [selectedElId, side]);
   const [leftTab, setLeftTab] = useState<LeftToolTab>("add");
   const [showGrid, setShowGrid] = useState(true);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [showRuler, setShowRuler] = useState(false);
+  const [showGuidelines, setShowGuidelines] = useState(false);
+  const [showAlignmentGuides, setShowAlignmentGuides] = useState(true);
+  const [snapToObjects, setSnapToObjects] = useState(true);
   const [snapGuides, setSnapGuides] = useState<{
     x?: number | null;
     y?: number | null;
   }>({});
   const [showRawPlaceholders, setShowRawPlaceholders] = useState(false);
   const [zoom, setZoom] = useState(145);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(true);
   const [previewSchoolId, setPreviewSchoolId] = useState(
     lockedSchoolId || schools[0]?.id || "",
   );
 
+  const [rulerLayout, setRulerLayout] = useState({
+    width: 0,
+    height: 0,
+    cardWidth: 0,
+    cardHeight: 0,
+  });
+  const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const svgWrapRef = useRef<HTMLDivElement | null>(null);
+  const textInputRef = useRef<HTMLTextAreaElement | null>(null);
   const svgFileInputRef = useRef<HTMLInputElement | null>(null);
   const imageFileInputRef = useRef<HTMLInputElement | null>(null);
   const bgFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -239,6 +485,19 @@ export function IDCardDesigner({
   const sideDesign = side === "front" ? draft.front : draft.back;
   const selectedEl =
     sideDesign.elements.find((e) => e.id === selectedElId) || null;
+  const selectedColorParts = selectedEl
+    ? parseColorValue(getElementColorValue(selectedEl))
+    : null;
+  const selectedColorOpacity =
+    selectedEl && isInfoIcon(selectedEl)
+      ? selectedEl.opacity ?? 1
+      : selectedColorParts?.opacity ?? 1;
+  useEffect(() => {
+    if (editingTextId && selectedEl?.id === editingTextId) {
+      textInputRef.current?.focus();
+      textInputRef.current?.select();
+    }
+  }, [editingTextId, selectedEl?.id]);
   const cardW =
     draft.orientation === "vertical"
       ? CR80.VERTICAL_WIDTH_MM
@@ -324,8 +583,45 @@ export function IDCardDesigner({
     [commitDraft, side],
   );
 
+  const recordRecentColor = useCallback((value: string) => {
+    const raw = value.trim().toUpperCase();
+    let color: string | null = null;
+    const hexMatch = raw.match(/^#([0-9A-F]{3}|[0-9A-F]{6})$/);
+    if (hexMatch) {
+      const digits = hexMatch[1];
+      color =
+        digits.length === 3
+          ? `#${digits[0]}${digits[0]}${digits[1]}${digits[1]}${digits[2]}${digits[2]}`
+          : `#${digits}`;
+    } else {
+      const rgb = raw.match(
+        /^RGBA?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/,
+      );
+      if (rgb) {
+        color = `#${rgb
+          .slice(1, 4)
+          .map((channel) =>
+            Math.min(255, Number(channel)).toString(16).padStart(2, "0"),
+          )
+          .join("")}`.toUpperCase();
+      }
+    }
+
+    if (!color) return;
+    const nextColor = color;
+    setRecentColors((recent) =>
+      recent.includes(nextColor)
+        ? recent
+        : [...recent, nextColor].slice(-14),
+    );
+  }, []);
+
   const updateElement = useCallback(
     (id: string, patch: Partial<DesignerElement>, skipHistory = false) => {
+      const color = [patch.color, patch.fill, patch.stroke].find(
+        (value) => typeof value === "string",
+      );
+      if (typeof color === "string") recordRecentColor(color);
       updateSideDesign(
         (s) => ({
           ...s,
@@ -336,8 +632,70 @@ export function IDCardDesigner({
         skipHistory,
       );
     },
-    [updateSideDesign],
+    [recordRecentColor, updateSideDesign],
   );
+
+  const applySelectedColor = useCallback(
+    (value: string, opacity = selectedColorOpacity) => {
+      if (!selectedEl) return;
+      const hex = normalizeHexColor(value);
+      if (!hex) return;
+
+      if (isInfoIcon(selectedEl)) {
+        const imageUrl = selectedEl.imageUrl?.replace(
+          /%23[0-9A-F]{6}/i,
+          encodeURIComponent(hex),
+        );
+        updateElement(selectedEl.id, {
+          color: hex,
+          imageUrl,
+          opacity,
+        });
+        setHexDraft("");
+        return;
+      }
+
+      const channels = [1, 3, 5].map((index) =>
+        parseInt(hex.slice(index, index + 2), 16),
+      );
+      const color =
+        opacity >= 1
+          ? hex
+          : `rgba(${channels.join(", ")}, ${opacity})`;
+
+      updateElement(
+        selectedEl.id,
+        selectedEl.type === "text"
+          ? { color }
+          : selectedEl.type === "line"
+            ? { stroke: color }
+            : { fill: color },
+      );
+      setHexDraft("");
+    },
+    [selectedColorOpacity, selectedEl, updateElement],
+  );
+
+  const commitPendingPickerColor = useCallback(() => {
+    const color = pendingPickerColorRef.current;
+    if (!color) return;
+    pendingPickerColorRef.current = null;
+    setPickerDraftColor(null);
+    applySelectedColor(color);
+  }, [applySelectedColor]);
+
+  useEffect(() => {
+    window.addEventListener("pointerup", commitPendingPickerColor);
+    window.addEventListener("pointercancel", commitPendingPickerColor);
+    window.addEventListener("mouseup", commitPendingPickerColor);
+    window.addEventListener("touchend", commitPendingPickerColor);
+    return () => {
+      window.removeEventListener("pointerup", commitPendingPickerColor);
+      window.removeEventListener("pointercancel", commitPendingPickerColor);
+      window.removeEventListener("mouseup", commitPendingPickerColor);
+      window.removeEventListener("touchend", commitPendingPickerColor);
+    };
+  }, [commitPendingPickerColor]);
 
   const updateWatermark = (patch: Partial<WatermarkConfig>) => {
     updateSideDesign((s) => ({
@@ -416,18 +774,36 @@ export function IDCardDesigner({
     setSelectedElId(id);
   };
 
+  const createElementCopy = useCallback(
+    (element: DesignerElement, unlock = false): DesignerElement => ({
+      ...structuredClone(element),
+      id: `el-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      label: `${element.label} Copy`,
+      locked: unlock ? false : element.locked,
+      x: Math.min(cardW - 4, Number((element.x + 2.5).toFixed(1))),
+      y: Math.min(cardH - 4, Number((element.y + 2.5).toFixed(1))),
+    }),
+    [cardH, cardW],
+  );
+
   const duplicateSelected = useCallback(() => {
     if (!selectedEl) return;
-    const copy: DesignerElement = {
-      ...structuredClone(selectedEl),
-      id: `el-${Date.now()}`,
-      label: `${selectedEl.label} Copy`,
-      x: Math.min(cardW - 4, Number((selectedEl.x + 2.5).toFixed(1))),
-      y: Math.min(cardH - 4, Number((selectedEl.y + 2.5).toFixed(1))),
-    };
+    const copy = createElementCopy(selectedEl);
     updateSideDesign((s) => ({ ...s, elements: [...s.elements, copy] }));
     setSelectedElId(copy.id);
-  }, [cardH, cardW, selectedEl, updateSideDesign]);
+  }, [createElementCopy, selectedEl, updateSideDesign]);
+
+  const copySelected = useCallback(() => {
+    if (!selectedEl) return;
+    setCopiedElement(structuredClone(selectedEl));
+  }, [selectedEl]);
+
+  const pasteCopied = useCallback(() => {
+    if (!copiedElement) return;
+    const copy = createElementCopy(copiedElement, true);
+    updateSideDesign((s) => ({ ...s, elements: [...s.elements, copy] }));
+    setSelectedElId(copy.id);
+  }, [copiedElement, createElementCopy, updateSideDesign]);
 
   const deleteElementById = useCallback(
     (id: string) => {
@@ -440,6 +816,12 @@ export function IDCardDesigner({
     [selectedElId, updateSideDesign],
   );
 
+  const cutSelected = useCallback(() => {
+    if (!selectedEl || selectedEl.locked) return;
+    setCopiedElement(structuredClone(selectedEl));
+    deleteElementById(selectedEl.id);
+  }, [deleteElementById, selectedEl]);
+
   const moveLayer = (id: string, dir: "up" | "down") => {
     updateSideDesign((s) => {
       const idx = s.elements.findIndex((e) => e.id === id);
@@ -451,6 +833,20 @@ export function IDCardDesigner({
       next.splice(target, 0, item);
       return { ...s, elements: next };
     });
+  };
+
+  const reorderLayers = (draggedId: string, targetId: string) => {
+    if (draggedId === targetId) return;
+    updateSideDesign((s) => {
+      const visualOrder = [...s.elements].reverse();
+      const fromIndex = visualOrder.findIndex((el) => el.id === draggedId);
+      const toIndex = visualOrder.findIndex((el) => el.id === targetId);
+      if (fromIndex < 0 || toIndex < 0) return s;
+      const [moved] = visualOrder.splice(fromIndex, 1);
+      visualOrder.splice(toIndex, 0, moved);
+      return { ...s, elements: visualOrder.reverse() };
+    });
+    setSelectedElId(draggedId);
   };
 
   const alignSelected = (
@@ -471,7 +867,7 @@ export function IDCardDesigner({
     updateElement(selectedEl.id, patch);
   };
 
-  // Keyboard shortcuts: Arrows nudge, Ctrl+Z Undo, Ctrl+Y Redo, Ctrl+D Duplicate, Delete remove
+  // Keyboard shortcuts: arrows nudge, Ctrl+C/V copy and paste, Ctrl+D duplicate.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -486,6 +882,26 @@ export function IDCardDesigner({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         handleRedo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selectedEl) {
+        e.preventDefault();
+        copySelected();
+        return;
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "x" &&
+        selectedEl &&
+        !selectedEl.locked
+      ) {
+        e.preventDefault();
+        cutSelected();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && copiedElement) {
+        e.preventDefault();
+        pasteCopied();
         return;
       }
       if (
@@ -537,6 +953,10 @@ export function IDCardDesigner({
     selectedEl,
     handleUndo,
     handleRedo,
+    copySelected,
+    cutSelected,
+    copiedElement,
+    pasteCopied,
     duplicateSelected,
     deleteElementById,
     updateElement,
@@ -633,7 +1053,7 @@ export function IDCardDesigner({
       let guideX: number | null = null;
       let guideY: number | null = null;
 
-      if (snapEnabled && el) {
+      if (el && snapEnabled) {
         const centerX = nextX + el.width / 2;
         const centerY = nextY + el.height / 2;
         if (Math.abs(centerX - cardW / 2) < 1.2) {
@@ -644,6 +1064,63 @@ export function IDCardDesigner({
           nextY = Number((cardH / 2 - el.height / 2).toFixed(1));
           guideY = cardH / 2;
         }
+      }
+      if (el && snapToObjects) {
+        const otherElements = sideDesign.elements.filter(
+          (item) => item.visible && item.id !== el.id,
+        );
+        let closestX = 1.2;
+        let closestY = 1.2;
+        let snapX = 0;
+        let snapY = 0;
+        const originX = nextX;
+        const originY = nextY;
+
+        for (const other of otherElements) {
+          const movingX = [
+            originX,
+            originX + el.width / 2,
+            originX + el.width,
+          ];
+          const targetX = [
+            other.x,
+            other.x + other.width / 2,
+            other.x + other.width,
+          ];
+          for (const moving of movingX) {
+            for (const target of targetX) {
+              const distance = target - moving;
+              if (Math.abs(distance) < closestX) {
+                closestX = Math.abs(distance);
+                snapX = distance;
+                guideX = target;
+              }
+            }
+          }
+
+          const movingY = [
+            originY,
+            originY + el.height / 2,
+            originY + el.height,
+          ];
+          const targetY = [
+            other.y,
+            other.y + other.height / 2,
+            other.y + other.height,
+          ];
+          for (const moving of movingY) {
+            for (const target of targetY) {
+              const distance = target - moving;
+              if (Math.abs(distance) < closestY) {
+                closestY = Math.abs(distance);
+                snapY = distance;
+                guideY = target;
+              }
+            }
+          }
+        }
+        nextX += snapX;
+        nextY += snapY;
       }
       setSnapGuides({ x: guideX, y: guideY });
       updateElement(action.elementId, { x: nextX, y: nextY }, true);
@@ -719,7 +1196,7 @@ export function IDCardDesigner({
           height: 26,
         });
         toast("SVG Added to Canvas", {
-          description: "Drag corners to resize or move anywhere on the card.",
+          description: "Drag any handle to resize or move anywhere on the card.",
           variant: "success",
         });
       } else if (mode === "image_layer") {
@@ -730,7 +1207,7 @@ export function IDCardDesigner({
           borderRadius: 1,
         });
         toast("Image Added to Canvas", {
-          description: "Use corner arrows to resize freely.",
+          description: "Use the side and corner handles to resize freely.",
           variant: "success",
         });
       } else if (mode === "background") {
@@ -769,6 +1246,35 @@ export function IDCardDesigner({
     commitDraft((prev) => ({ ...prev, orientation }));
   };
 
+  const createBlankTemplate = (orientation: CardOrientation) => {
+    const newTemplate: IDCardTemplate = {
+      id: `tpl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      name: "Untitled ID Card",
+      category: "School ID Cards",
+      orientation,
+      hasBackSide: true,
+      accentColor: "#4338CA",
+      front: { backgroundColor: "#FFFFFF", elements: [] },
+      back: { backgroundColor: "#FFFFFF", elements: [] },
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+
+    saveTemplate(newTemplate);
+    setSelectedTemplateId(newTemplate.id);
+    setDraft(newTemplate);
+    setHistory([]);
+    setFuture([]);
+    setSide("front");
+    setSelectedElId(null);
+    setLeftTab("add");
+    setCopiedElement(null);
+    setShowNewTemplateOptions(false);
+    toast("Blank ID card created", {
+      description: "Start from scratch by adding text, shapes, or graphics.",
+      variant: "success",
+    });
+  };
+
   const handleSave = () => {
     saveTemplate({
       ...draft,
@@ -797,12 +1303,59 @@ export function IDCardDesigner({
 
   const basePxWidth = draft.orientation === "vertical" ? 270 : 450;
   const scaledWidth = Math.round((basePxWidth * zoom) / 100);
+  useEffect(() => {
+    if (!showRuler) return;
+    const stage = canvasStageRef.current;
+    const card = svgWrapRef.current;
+    if (!stage || !card) return;
+
+    const updateRulerLayout = () => {
+      const nextLayout = {
+        width: stage.clientWidth,
+        height: stage.clientHeight,
+        cardWidth: card.clientWidth,
+        cardHeight: card.clientHeight,
+      };
+      setRulerLayout((current) =>
+        current.width === nextLayout.width &&
+        current.height === nextLayout.height &&
+        current.cardWidth === nextLayout.cardWidth &&
+        current.cardHeight === nextLayout.cardHeight
+          ? current
+          : nextLayout,
+      );
+    };
+
+    const observer = new ResizeObserver(updateRulerLayout);
+    observer.observe(stage);
+    observer.observe(card);
+    updateRulerLayout();
+    return () => observer.disconnect();
+  }, [showRuler, scaledWidth, cardW, cardH, side]);
+  const rulerScaleX = rulerLayout.cardWidth / cardW;
+  const rulerScaleY = rulerLayout.cardHeight / cardH;
+  const rulerCardLeft = (rulerLayout.width - rulerLayout.cardWidth) / 2;
+  const rulerCardTop = (rulerLayout.height - rulerLayout.cardHeight) / 2;
+  const rulerXStep = rulerScaleX * 5;
+  const rulerYStep = rulerScaleY * 5;
+  const rulerXStart =
+    rulerXStep > 0 ? Math.ceil(-rulerCardLeft / rulerXStep) : 0;
+  const rulerXEnd =
+    rulerXStep > 0
+      ? Math.floor((rulerLayout.width - rulerCardLeft) / rulerXStep)
+      : -1;
+  const rulerYStart =
+    rulerYStep > 0 ? Math.ceil(-rulerCardTop / rulerYStep) : 0;
+  const rulerYEnd =
+    rulerYStep > 0
+      ? Math.floor((rulerLayout.height - rulerCardTop) / rulerYStep)
+      : -1;
 
   return (
     <div
       className={
         isFullscreen
-          ? "fixed inset-0 z-50 bg-[#F1F5F9] p-3 sm:p-4 overflow-y-auto flex flex-col gap-3"
+          ? "fixed inset-0 z-50 flex h-[100dvh] flex-col gap-3 overflow-y-auto bg-[#F1F5F9] p-3 sm:p-4 xl:overflow-hidden"
           : "space-y-3"
       }
     >
@@ -837,7 +1390,7 @@ export function IDCardDesigner({
       />
 
       {/* Top Studio Header Bar */}
-      <Card className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <Card className="shrink-0 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2 pr-2 border-r border-slate-200">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
@@ -848,7 +1401,7 @@ export function IDCardDesigner({
                 CARDEXA Design Studio
               </p>
               <p className="text-[10px] text-slate-500">
-                Click any item • Drag corners to resize • Top dot to rotate
+                Click to select • Double-click text to edit • Drag handles to resize
               </p>
             </div>
           </div>
@@ -865,6 +1418,41 @@ export function IDCardDesigner({
                 </option>
               ))}
             </select>
+          )}
+          {!lockedSchoolId && (
+            <div className="relative">
+              <Button
+  size="xs"
+  variant="primary"
+  onClick={() =>
+    setShowNewTemplateOptions((showOptions) => !showOptions)
+  }
+  aria-expanded={showNewTemplateOptions}
+  title="Create a blank ID card design"
+  className="!bg-rgb(79, 71, 230) !text-white hover:!bg-blue-700"
+>
+  <Plus className="h-3.5 w-3.5" /> Blank ID Card
+</Button>
+              {showNewTemplateOptions && (
+                <div className="absolute left-0 top-full z-[60] mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Choose orientation
+                  </p>
+                  {(["horizontal", "vertical"] as const).map(
+                    (orientation) => (
+                      <button
+                        key={orientation}
+                        type="button"
+                        onClick={() => createBlankTemplate(orientation)}
+                        className="w-full rounded-lg px-2 py-2 text-left text-xs font-medium capitalize text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                      >
+                        {orientation} ID card
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {/* Undo / Redo */}
@@ -890,7 +1478,7 @@ export function IDCardDesigner({
           </div>
 
           {/* Front / Back 3D Flip Toggle */}
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
+          {/* <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -919,7 +1507,7 @@ export function IDCardDesigner({
             >
               Back Side
             </button>
-          </div>
+          </div> */}
 
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
             <button
@@ -957,12 +1545,55 @@ export function IDCardDesigner({
           </Button>
           <Button
             size="xs"
+            variant={showRuler ? "secondary" : "outline"}
+            onClick={() => setShowRuler((visible) => !visible)}
+            aria-pressed={showRuler}
+            title="Show or hide canvas rulers"
+          >
+            <Ruler className="h-3.5 w-3.5" /> Ruler
+          </Button>
+          <Button
+            size="xs"
+            variant={showGuidelines ? "secondary" : "outline"}
+            onClick={() => setShowGuidelines((visible) => !visible)}
+            aria-pressed={showGuidelines}
+            title="Show or hide center and margin guidelines"
+          >
+            <ScanLine className="h-3.5 w-3.5" /> Guidelines
+          </Button>
+          <Button
+            size="xs"
+            variant={showAlignmentGuides ? "secondary" : "outline"}
+            onClick={() => setShowAlignmentGuides((visible) => !visible)}
+            aria-pressed={showAlignmentGuides}
+            title="Show or hide alignment guides while moving elements"
+          >
+            <Crosshair className="h-3.5 w-3.5" /> Alignment Guide
+          </Button>
+          <Button
+            size="xs"
+            variant={snapToObjects ? "secondary" : "outline"}
+            onClick={() => setSnapToObjects((enabled) => !enabled)}
+            aria-pressed={snapToObjects}
+            title="Snap elements to the edges and centers of other elements"
+          >
+            <Magnet className="h-3.5 w-3.5" /> Snap to object
+          </Button>
+          <Button
+            size="xs"
             variant={snapEnabled ? "secondary" : "outline"}
             onClick={() => setSnapEnabled((v) => !v)}
           >
-            Snap: {snapEnabled ? "ON" : "OFF"}
+            <Crosshair className="h-3.5 w-3.5" /> Center snap: {snapEnabled ? "ON" : "OFF"}
           </Button>
-          <Button
+         
+          <Button size="xs" variant="outline" onClick={handleExportSVG}>
+            <Download className="h-3.5 w-3.5" /> Export SVG
+          </Button>
+          <Button size="xs" variant="primary" onClick={handleSave}>
+            <Save className="h-3.5 w-3.5" /> Save Design
+          </Button>
+           <Button
             size="xs"
             variant="outline"
             onClick={() => setIsFullscreen((v) => !v)}
@@ -972,19 +1603,13 @@ export function IDCardDesigner({
             ) : (
               <Maximize2 className="h-3.5 w-3.5" />
             )}
-            {isFullscreen ? "Exit Full" : "Full Screen"}
-          </Button>
-          <Button size="xs" variant="outline" onClick={handleExportSVG}>
-            <Download className="h-3.5 w-3.5" /> Export SVG
-          </Button>
-          <Button size="xs" variant="primary" onClick={handleSave}>
-            <Save className="h-3.5 w-3.5" /> Save Design
+            {isFullscreen ? "Exit Full Screen" : "Full Screen"}
           </Button>
         </div>
       </Card>
 
       {/* Canva-Style Floating Contextual Toolbar (Always visible when an element is selected) */}
-      <Card className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 bg-white border-brand-100">
+      <Card className="shrink-0 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 bg-white border-brand-100">
         {selectedEl ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -1090,16 +1715,46 @@ export function IDCardDesigner({
                   {/* Text Color */}
                   <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs cursor-pointer">
                     <span className="text-[11px] text-slate-500">Color</span>
-                    <input
-                      type="color"
-                      value={selectedEl.color || "#0F172A"}
-                      onChange={(e) =>
-                        updateElement(selectedEl.id, { color: e.target.value })
-                      }
-                      className="h-4 w-5 rounded border-0 cursor-pointer"
-                    />
+                    <span
+                      className="relative grid h-5 w-5 place-items-center overflow-hidden rounded-full"
+                      style={MULTICOLOR_SWATCH_STYLE}
+                    >
+                      <Palette className="h-3 w-3 text-white" />
+                      <input
+                        type="color"
+                        aria-label="Text color"
+                        value={
+                          parseColorValue(getElementColorValue(selectedEl)).hex
+                        }
+                        onChange={(e) =>
+                          applySelectedColor(e.target.value)
+                        }
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </span>
                   </label>
                 </>
+              )}
+
+              {isInfoIcon(selectedEl) && (
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs cursor-pointer">
+                  <span className="text-[11px] text-slate-500">Color</span>
+                  <span
+                    className="relative grid h-5 w-5 place-items-center overflow-hidden rounded-full"
+                    style={MULTICOLOR_SWATCH_STYLE}
+                  >
+                    <Palette className="h-3 w-3 text-white" />
+                    <input
+                      type="color"
+                      aria-label="Graphic icon color"
+                      value={
+                        parseColorValue(getElementColorValue(selectedEl)).hex
+                      }
+                      onChange={(e) => applySelectedColor(e.target.value)}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
+                </label>
               )}
 
               {["rect", "circle", "triangle", "star"].includes(
@@ -1107,28 +1762,109 @@ export function IDCardDesigner({
               ) && (
                 <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs cursor-pointer">
                   <span className="text-[11px] text-slate-500">Fill</span>
-                  <input
-                    type="color"
-                    value={selectedEl.fill || "#4338CA"}
-                    onChange={(e) =>
-                      updateElement(selectedEl.id, { fill: e.target.value })
-                    }
-                    className="h-4 w-5 rounded border-0 cursor-pointer"
-                  />
+                  <span
+                    className="relative grid h-5 w-5 place-items-center overflow-hidden rounded-full"
+                    style={MULTICOLOR_SWATCH_STYLE}
+                  >
+                    <Palette className="h-3 w-3 text-white" />
+                    <input
+                      type="color"
+                      aria-label="Shape fill color"
+                      value={
+                        parseColorValue(selectedEl.fill || "#4338CA").hex
+                      }
+                      onChange={(e) =>
+                        applySelectedColor(e.target.value)
+                      }
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
                 </label>
               )}
 
               {selectedEl.type === "line" && (
                 <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs cursor-pointer">
                   <span className="text-[11px] text-slate-500">Line Color</span>
-                  <input
-                    type="color"
-                    value={selectedEl.stroke || "#4338CA"}
+                  <span
+                    className="relative grid h-5 w-5 place-items-center overflow-hidden rounded-full"
+                    style={MULTICOLOR_SWATCH_STYLE}
+                  >
+                    <Palette className="h-3 w-3 text-white" />
+                    <input
+                      type="color"
+                      aria-label="Line color"
+                      value={
+                        parseColorValue(selectedEl.stroke || "#4338CA").hex
+                      }
+                      onChange={(e) =>
+                        updateElement(selectedEl.id, { stroke: e.target.value })
+                      }
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
+                </label>
+              )}
+
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 p-0.5">
+                <button
+                  type="button"
+                  onClick={copySelected}
+                  title="Copy (Ctrl+C)"
+                  aria-label="Copy selected layer"
+                  className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                  disabled={!selectedEl}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={pasteCopied}
+                  title="Paste (Ctrl+V)"
+                  aria-label="Paste copied layer"
+                  className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                  disabled={!copiedElement}
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={cutSelected}
+                  title="Cut (Ctrl+X)"
+                  aria-label="Cut selected layer"
+                  className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                  disabled={!selectedEl || selectedEl.locked}
+                >
+                  <Scissors className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={duplicateSelected}
+                  title="Duplicate (Ctrl+D)"
+                  aria-label="Duplicate selected layer"
+                  className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                  disabled={!selectedEl}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {selectedEl.type === "text" && (
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600">
+                  Align
+                  <select
+                    aria-label="Text alignment"
+                    value={selectedEl.align || "left"}
                     onChange={(e) =>
-                      updateElement(selectedEl.id, { stroke: e.target.value })
+                      updateElement(selectedEl.id, {
+                        align: e.target.value as "left" | "center" | "right",
+                      })
                     }
-                    className="h-4 w-5 rounded border-0 cursor-pointer"
-                  />
+                    className="bg-transparent outline-none"
+                  >
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
                 </label>
               )}
 
@@ -1183,6 +1919,47 @@ export function IDCardDesigner({
                   <AlignEndVertical className="h-3.5 w-3.5 text-slate-600" />
                 </button>
               </div>
+              {selectedEl.type === "text" && (
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600">
+                  Line spacing
+                  <input
+                    type="number"
+                    aria-label="Line spacing"
+                    min={0.8}
+                    max={2.5}
+                    step={0.1}
+                    value={selectedEl.lineSpacing ?? 1.2}
+                    onChange={(e) => {
+                      const spacing = Number(e.target.value);
+                      if (Number.isFinite(spacing)) {
+                        updateElement(selectedEl.id, {
+                          lineSpacing: Math.max(0.8, Math.min(2.5, spacing)),
+                        });
+                      }
+                    }}
+                    className="w-12 bg-transparent text-center outline-none"
+                  />
+                </label>
+              )}
+              {selectedEl.type === "text" && (
+                <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600">
+                  Letter space
+                  <input
+                    type="number"
+                    aria-label="Letter space"
+                    min={0}
+                    max={2}
+                    step={0.1}
+                    value={selectedEl.letterSpacing || 0}
+                    onChange={(e) =>
+                      updateElement(selectedEl.id, {
+                        letterSpacing: Number(e.target.value),
+                      })
+                    }
+                    className="w-12 bg-transparent text-center outline-none"
+                  />
+                </label>
+              )}
             </div>
 
             {/* Right Quick Actions */}
@@ -1202,14 +1979,6 @@ export function IDCardDesigner({
                 title="Send Backward"
               >
                 <ArrowDown className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={duplicateSelected}
-                title="Duplicate (Ctrl+D)"
-              >
-                <Copy className="h-3.5 w-3.5" /> Duplicate
               </Button>
               <Button
                 size="xs"
@@ -1240,7 +2009,7 @@ export function IDCardDesigner({
             <MousePointerClick className="h-4 w-4 text-brand-500" />
             <span>
               <strong>Tip:</strong> Click any text, photo, logo, or shape on the
-              card to resize with the white corner/edge arrows, rotate, or
+              card to resize with the side and corner handles, rotate, or
               change colors.
             </span>
           </div>
@@ -1248,14 +2017,22 @@ export function IDCardDesigner({
       </Card>
 
       {/* Main 3-Zone Studio Grid */}
-      <div className="grid gap-3 xl:grid-cols-12 items-start">
+      <div
+        className={`grid gap-3 items-stretch xl:grid-cols-12 ${
+          isFullscreen ? "xl:flex-1 xl:min-h-0" : ""
+        }`}
+      >
         {/* LEFT RAIL + TOOL DRAWER */}
-        <Card className="xl:col-span-3 flex overflow-hidden min-h-[580px]">
+        <Card
+          className={`xl:col-span-2 flex overflow-hidden ${
+            isFullscreen ? "xl:h-full xl:min-h-0" : "min-h-[580px]"
+          }`}
+        >
           {/* Vertical Icon Rail */}
           <div className="w-[62px] bg-navy-900 text-slate-300 flex flex-col items-center py-2.5 gap-1 shrink-0">
             {(
               [
-                { id: "add", label: "Add", icon: Shapes },
+                { id: "add", label: "Element", icon: Shapes },
                 { id: "fields", label: "Fields", icon: Database },
                 { id: "themes", label: "Themes", icon: Palette },
                 { id: "upload", label: "Upload", icon: Upload },
@@ -1284,12 +2061,18 @@ export function IDCardDesigner({
           </div>
 
           {/* Active Drawer Panel */}
-          <div className="flex-1 p-3.5 space-y-4 overflow-y-auto max-h-[680px]">
+          <div
+            className={`flex-1 p-3.5 space-y-4 overflow-y-auto ${
+              isFullscreen
+                ? "h-full max-h-full"
+                : "max-h-[calc(100vh_-_220px)]"
+            }`}
+          >
             {leftTab === "add" && (
               <>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                    1-Click Text
+                    Click Text
                   </p>
                   <div className="space-y-1.5">
                     <button
@@ -1457,6 +2240,38 @@ export function IDCardDesigner({
                     })}
                   </div>
                 </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Contact & Info Icons
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {CARD_INFO_ICONS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => {
+                            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${item.paths}</svg>`;
+                            const width = 8;
+                            const height = 8;
+                            addElement("svg", undefined, `${item.label} Icon`, {
+                              imageUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`,
+                              x: Number(((cardW - width) / 2).toFixed(1)),
+                              y: Number(((cardH - height) / 2).toFixed(1)),
+                              width,
+                              height,
+                            });
+                          }}
+                          className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-[11px] font-medium text-slate-700 transition hover:border-brand-400 hover:bg-brand-50/40"
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-brand-600" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </>
             )}
 
@@ -1558,15 +2373,16 @@ export function IDCardDesigner({
                           <input
                             type="color"
                             value={sideDesign.backgroundGradient.from}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              recordRecentColor(e.target.value);
                               updateSideDesign((s) => ({
                                 ...s,
                                 backgroundGradient: {
                                   ...s.backgroundGradient!,
                                   from: e.target.value,
                                 },
-                              }))
-                            }
+                              }));
+                            }}
                             className="h-8 w-full rounded-lg border border-slate-200 cursor-pointer"
                           />
                         </div>
@@ -1577,15 +2393,16 @@ export function IDCardDesigner({
                           <input
                             type="color"
                             value={sideDesign.backgroundGradient.to}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              recordRecentColor(e.target.value);
                               updateSideDesign((s) => ({
                                 ...s,
                                 backgroundGradient: {
                                   ...s.backgroundGradient!,
                                   to: e.target.value,
                                 },
-                              }))
-                            }
+                              }));
+                            }}
                             className="h-8 w-full rounded-lg border border-slate-200 cursor-pointer"
                           />
                         </div>
@@ -1618,12 +2435,13 @@ export function IDCardDesigner({
                       <input
                         type="color"
                         value={sideDesign.backgroundColor}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          recordRecentColor(e.target.value);
                           updateSideDesign((s) => ({
                             ...s,
                             backgroundColor: e.target.value,
-                          }))
-                        }
+                          }));
+                        }}
                         className="h-9 w-12 rounded-lg border border-slate-200 cursor-pointer"
                       />
                       <div className="flex flex-wrap gap-1">
@@ -1631,12 +2449,13 @@ export function IDCardDesigner({
                           <button
                             key={c}
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              recordRecentColor(c);
                               updateSideDesign((s) => ({
                                 ...s,
                                 backgroundColor: c,
-                              }))
-                            }
+                              }));
+                            }}
                             className="h-5 w-5 rounded border border-slate-300"
                             style={{ backgroundColor: c }}
                           />
@@ -1872,7 +2691,7 @@ export function IDCardDesigner({
                     Layers ({sideDesign.elements.length})
                   </p>
                   <span className="text-[10px] text-slate-400">
-                    Top = Front
+                    Drag to reorder · Top = Front
                   </span>
                 </div>
                 <div className="space-y-1.5">
@@ -1881,9 +2700,30 @@ export function IDCardDesigner({
                     return (
                       <div
                         key={el.id}
+                        draggable
                         onClick={() => setSelectedElId(el.id)}
+                        onDragStart={(event) => {
+                          setDraggedLayerId(el.id);
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", el.id);
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const sourceId =
+                            draggedLayerId ||
+                            event.dataTransfer.getData("text/plain");
+                          if (sourceId) reorderLayers(sourceId, el.id);
+                          setDraggedLayerId(null);
+                        }}
+                        onDragEnd={() => setDraggedLayerId(null)}
                         className={`flex items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs cursor-pointer transition ${
-                          active
+                          draggedLayerId === el.id
+                            ? "opacity-40"
+                            : active
                             ? "border-brand-500 bg-brand-50 text-brand-900 shadow-sm"
                             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         }`}
@@ -1896,6 +2736,7 @@ export function IDCardDesigner({
                         <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
+                            draggable={false}
                             onClick={(e) => {
                               e.stopPropagation();
                               moveLayer(el.id, "up");
@@ -1907,6 +2748,7 @@ export function IDCardDesigner({
                           </button>
                           <button
                             type="button"
+                            draggable={false}
                             onClick={(e) => {
                               e.stopPropagation();
                               moveLayer(el.id, "down");
@@ -1918,6 +2760,7 @@ export function IDCardDesigner({
                           </button>
                           <button
                             type="button"
+                            draggable={false}
                             onClick={(e) => {
                               e.stopPropagation();
                               updateElement(el.id, { visible: !el.visible });
@@ -1932,6 +2775,7 @@ export function IDCardDesigner({
                           </button>
                           <button
                             type="button"
+                            draggable={false}
                             onClick={(e) => {
                               e.stopPropagation();
                               updateElement(el.id, { locked: !el.locked });
@@ -1965,7 +2809,13 @@ export function IDCardDesigner({
         </Card>
 
         {/* CENTER LARGE-SCALE INTERACTIVE CANVAS */}
-        <Card className="xl:col-span-6 p-4 flex flex-col items-center justify-between min-h-[580px] bg-slate-100/90">
+        <Card
+          className={`xl:col-span-7 p-4 flex flex-col items-center justify-between bg-slate-100/90 ${
+            isFullscreen
+              ? "xl:h-full xl:min-h-0"
+              : "min-h-[580px] xl:min-h-[calc(100vh_-_220px)]"
+          }`}
+        >
           {/* Canvas Top Strip */}
           <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
             <div className="flex items-center gap-2">
@@ -2029,25 +2879,123 @@ export function IDCardDesigner({
 
           {/* Interactive 3D-Flip + Drag/Resize/Rotate Stage */}
           <div
-            className="flex-1 w-full flex items-center justify-center py-10 overflow-auto touch-none select-none"
+            ref={canvasStageRef}
+            className={`flex-1 min-h-0 w-full flex items-center justify-center overflow-auto touch-none select-none ${
+              isFullscreen ? "py-3" : "py-10"
+            }`}
+            onWheel={(e) => {
+              e.preventDefault();
+              setZoom((current) =>
+                Math.max(75, Math.min(250, current + (e.deltaY < 0 ? 10 : -10))),
+              );
+            }}
             onPointerMove={onCanvasPointerMove}
             onPointerUp={onCanvasPointerUp}
             onPointerLeave={onCanvasPointerUp}
-            style={{ perspective: "1400px" }}
+            style={{ perspective: "1400px", position: "relative" }}
           >
-            <motion.div
-              key={side}
-              initial={{ rotateY: side === "back" ? -90 : 90, opacity: 0.7 }}
-              animate={{ rotateY: 0, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 200, damping: 22 }}
-              ref={svgWrapRef}
-              className="rounded-xl shadow-2xl border border-slate-300 bg-white shrink-0"
-              style={{
-                width: `${scaledWidth}px`,
-                aspectRatio:
-                  draft.orientation === "vertical" ? "54 / 85.6" : "85.6 / 54",
-              }}
-            >
+            {showRuler && rulerLayout.width > 0 && (
+              <>
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-0 h-5 w-full"
+                  viewBox={`0 0 ${rulerLayout.width} 20`}
+                  preserveAspectRatio="none"
+                >
+                  <rect
+                    width={rulerLayout.width}
+                    height="20"
+                    fill="#F8FAFC"
+                  />
+                  {Array.from(
+                    { length: Math.max(0, rulerXEnd - rulerXStart + 1) },
+                    (_, index) => rulerXStart + index,
+                  ).map((tickIndex) => {
+                    const x = rulerCardLeft + tickIndex * rulerXStep;
+                    const major = tickIndex % 2 === 0;
+                    return (
+                      <g key={`ruler-x-${tickIndex}`}>
+                        <line
+                          x1={x}
+                          y1={major ? 2 : 10}
+                          x2={x}
+                          y2="20"
+                          stroke="#64748B"
+                          strokeWidth="0.7"
+                        />
+                        {major && (
+                          <text
+                            x={x + 2}
+                            y="10"
+                            fontSize="8"
+                            fill="#334155"
+                          >
+                            {tickIndex * 5}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-5 h-[calc(100%-20px)] w-6"
+                  viewBox={`0 0 24 ${Math.max(1, rulerLayout.height - 20)}`}
+                  preserveAspectRatio="none"
+                >
+                  <rect
+                    width="24"
+                    height={Math.max(1, rulerLayout.height - 20)}
+                    fill="#F8FAFC"
+                  />
+                  {Array.from(
+                    { length: Math.max(0, rulerYEnd - rulerYStart + 1) },
+                    (_, index) => rulerYStart + index,
+                  ).map((tickIndex) => {
+                    const y = rulerCardTop + tickIndex * rulerYStep - 20;
+                    const major = tickIndex % 2 === 0;
+                    return (
+                      <g key={`ruler-y-${tickIndex}`}>
+                        <line
+                          x1={major ? 8 : 15}
+                          y1={y}
+                          x2="24"
+                          y2={y}
+                          stroke="#64748B"
+                          strokeWidth="0.7"
+                        />
+                        {major && (
+                          <text
+                            x="2"
+                            y={y + 8}
+                            fontSize="8"
+                            fill="#334155"
+                          >
+                            {tickIndex * 5}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </>
+            )}
+              <motion.div
+                key={side}
+                initial={{ rotateY: side === "back" ? -90 : 90, opacity: 0.7 }}
+                animate={{ rotateY: 0, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 200, damping: 22 }}
+                ref={svgWrapRef}
+                className="rounded-xl shadow-2xl border border-slate-300 bg-white shrink-0"
+                style={{
+                  width: `${scaledWidth}px`,
+                  maxWidth: "100%",
+                  maxHeight: "100%",
+                  position: "relative",
+                  aspectRatio:
+                    draft.orientation === "vertical" ? "54 / 85.6" : "85.6 / 54",
+                }}
+              >
               <SVGCardRenderer
                 template={draft}
                 side={side}
@@ -2056,12 +3004,18 @@ export function IDCardDesigner({
                 selectedElementId={selectedElId}
                 onSelectElement={setSelectedElId}
                 onElementPointerDown={onElementPointerDown}
+                onTextDoubleClick={(element) => {
+                  setSelectedElId(element.id);
+                  setEditingTextId(element.id);
+                }}
                 onResizePointerDown={onResizePointerDown}
                 snapGuides={snapGuides}
                 showGrid={showGrid}
+                showGuidelines={showGuidelines}
+                showAlignmentGuides={showAlignmentGuides}
                 className="w-full h-full"
               />
-            </motion.div>
+              </motion.div>
           </div>
 
           {/* Bottom Helper Bar */}
@@ -2071,22 +3025,29 @@ export function IDCardDesigner({
               <strong>
                 {cardW} × {cardH} mm
               </strong>{" "}
-              • Drag white corner/edge arrows to resize
+              • Drag white corners to resize
             </span>
             <span>
-              Shortcuts: <strong>Ctrl+Z</strong> Undo • <strong>Ctrl+D</strong>{" "}
-              Duplicate • <strong>Del</strong> Delete
+              Shortcuts: <strong>Ctrl+Z</strong> Undo • <strong>Ctrl+C/V</strong>{" "}
+              Copy/Paste • <strong>Ctrl+D</strong> Duplicate •{" "}
+              <strong>Del</strong> Delete
             </span>
           </div>
         </Card>
 
         {/* RIGHT SIMPLE INSPECTOR */}
-        <Card className="xl:col-span-3 p-4 space-y-4 max-h-[680px] overflow-y-auto">
+        <Card
+          className={`xl:col-span-3 p-4 space-y-4 overflow-y-auto ${
+            isFullscreen
+              ? "xl:h-full xl:min-h-0 xl:max-h-full"
+              : "max-h-[calc(100vh_-_220px)]"
+          }`}
+        >
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               {selectedEl ? "Edit Selected Object" : "Card Properties"}
             </h3>
-            {selectedEl && <Badge variant="info">{selectedEl.type}</Badge>}
+           
           </div>
 
           {!selectedEl ? (
@@ -2111,7 +3072,7 @@ export function IDCardDesigner({
                 </p>
                 <p>
                   2. Click it on the card and drag the{" "}
-                  <strong>white corner/side handles</strong> to resize.
+                  <strong>side and corner handles</strong> to resize.
                 </p>
                 <p>
                   3. Use the <strong>top handle</strong> to rotate, then click{" "}
@@ -2138,122 +3099,41 @@ export function IDCardDesigner({
                 <>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                      Text Content (supports {"{{student_name}}"})
+                      Text Content (Enter for a new line; supports {"{{student_name}}"})
                     </label>
-                    <input
+                    <textarea
+                      ref={editingTextId === selectedEl.id ? textInputRef : null}
+                      rows={3}
                       value={selectedEl.text || ""}
                       onChange={(e) =>
                         updateElement(selectedEl.id, { text: e.target.value })
                       }
-                      className={inputClass}
+                      onBlur={() => setEditingTextId(null)}
+                      className={`${inputClass} min-h-16 resize-y`}
                     />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                        Align
-                      </label>
-                      <select
-                        value={selectedEl.align || "left"}
-                        onChange={(e) =>
-                          updateElement(selectedEl.id, {
-                            align: e.target.value as
-                              | "left"
-                              | "center"
-                              | "right",
-                          })
-                        }
-                        className={inputClass}
-                      >
-                        <option value="left">Left</option>
-                        <option value="center">Center</option>
-                        <option value="right">Right</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                        Letter Space
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={0}
-                        max={2}
-                        value={selectedEl.letterSpacing || 0}
-                        onChange={(e) =>
-                          updateElement(selectedEl.id, {
-                            letterSpacing: Number(e.target.value),
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
                   </div>
                 </>
               )}
 
               {/* Quick Swatches */}
               {(selectedEl.type === "text" ||
+                isInfoIcon(selectedEl) ||
                 ["rect", "circle", "triangle", "star", "line"].includes(
                   selectedEl.type,
                 )) && (
                 (() => {
-                  const colorValue =
-                    selectedEl.type === "text"
-                      ? selectedEl.color || "#000000"
-                      : selectedEl.type === "line"
-                        ? selectedEl.stroke || "#000000"
-                        : selectedEl.fill || "#ffffff";
-                  const normalizeHex = (value: string) => {
-                    const hex = value.trim().toUpperCase();
-                    if (/^#[0-9A-F]{3}$/.test(hex)) {
-                      return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
-                    }
-                    return /^#[0-9A-F]{6}$/.test(hex) ? hex : null;
-                  };
-                  const parseColor = (value: string) => {
-                    const hex = normalizeHex(value);
-                    if (hex) return { hex, opacity: 1 };
-
-                    const rgba = value.match(
-                      /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i,
-                    );
-                    if (!rgba) return { hex: "#000000", opacity: 1 };
-
-                    const channels = rgba.slice(1, 4).map((channel) =>
-                      Math.min(255, Number(channel)),
-                    );
-                    const colorHex = `#${channels
-                      .map((channel) => channel.toString(16).padStart(2, "0"))
-                      .join("")}`.toUpperCase();
-                    return {
-                      hex: colorHex,
-                      opacity: Math.min(1, Number(rgba[4] ?? 1)),
-                    };
-                  };
-                  const { hex: currentColor, opacity: currentOpacity } =
-                    parseColor(colorValue);
-                  const applyColor = (value: string, opacity = currentOpacity) => {
-                    const hex = normalizeHex(value);
+                  const { hex: currentColor } = parseColorValue(
+                    getElementColorValue(selectedEl),
+                  );
+                  const currentOpacity = selectedColorOpacity;
+                  const pickerColor = pickerDraftColor || currentColor;
+                  const applyColor = (value: string, opacity = currentOpacity) =>
+                    applySelectedColor(value, opacity);
+                  const previewPickerColor = (value: string) => {
+                    const hex = normalizeHexColor(value);
                     if (!hex) return;
-
-                    const channels = [1, 3, 5].map((index) =>
-                      parseInt(hex.slice(index, index + 2), 16),
-                    );
-                    const color =
-                      opacity >= 1
-                        ? hex
-                        : `rgba(${channels.join(", ")}, ${opacity})`;
-
-                    updateElement(
-                      selectedEl.id,
-                      selectedEl.type === "text"
-                        ? { color }
-                        : selectedEl.type === "line"
-                          ? { stroke: color }
-                          : { fill: color },
-                    );
-                    setHexDraft("");
+                    pendingPickerColorRef.current = hex;
+                    setPickerDraftColor(hex);
                   };
 
                   return (
@@ -2280,12 +3160,33 @@ export function IDCardDesigner({
                         ))}
                       </div>
 
+                      {recentColors.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-100 pt-3">
+                          <p className="text-[11px] font-semibold text-slate-600">
+                            Recent Colors · {recentColors.length}/14
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {recentColors.map((hex) => (
+                              <button
+                                key={hex}
+                                type="button"
+                                title={`Use ${hex}`}
+                                aria-label={`Use recently used color ${hex}`}
+                                onClick={() => applyColor(hex)}
+                                className="h-7 w-7 rounded-lg border border-slate-300 shadow-sm transition hover:scale-110 hover:ring-2 hover:ring-brand-400"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="space-y-3">
                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
                           <div
                             className="h-7 w-7 shrink-0 rounded-full border border-slate-300"
                             style={{
-                              backgroundColor: currentColor,
+                              backgroundColor: pickerColor,
                               opacity: currentOpacity,
                             }}
                           />
@@ -2301,7 +3202,7 @@ export function IDCardDesigner({
                               }
                             }}
                             onBlur={() => {
-                              const hex = normalizeHex(hexDraft);
+                              const hex = normalizeHexColor(hexDraft);
                               if (hex) {
                                 applyColor(hex);
                               } else {
@@ -2341,8 +3242,8 @@ export function IDCardDesigner({
                           />
                         </div>
 
-                        <div className="flex justify-center rounded-xl bg-slate-100 p-1">
-                          <button
+                        {/* <div className="flex justify-center rounded-xl bg-slate-100 p-1"> */}
+                          {/* <button
                             type="button"
                             onClick={() => setPickerMode("square")}
                             className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
@@ -2352,7 +3253,7 @@ export function IDCardDesigner({
                             }`}
                           >
                             ▦ Square Picker
-                          </button>
+                          </button> */}
 
                           {/* <button
                             type="button"
@@ -2365,22 +3266,26 @@ export function IDCardDesigner({
                           >
                             ◉ Color Wheel
                           </button> */}
-                        </div>
+                        {/* </div> */}
 
                         {pickerMode === "square" ? (
                           <div className="flex justify-center rounded-xl border border-slate-100 bg-white p-2">
                             <Sketch
-                              color={currentColor}
+                              color={pickerColor}
                               disableAlpha
-                              onChange={(color) => applyColor(color.hex)}
+                              onChange={(color) =>
+                                previewPickerColor(color.hex)
+                              }
                               style={{ width: "100%" }}
                             />
                           </div>
                         ) : (
                           <div className="flex w-full flex-col items-center gap-3 overflow-visible rounded-xl border border-slate-100 bg-white p-3">
                             <Wheel
-                              color={currentColor}
-                              onChange={(color) => applyColor(color.hex)}
+                              color={pickerColor}
+                              onChange={(color) =>
+                                previewPickerColor(color.hex)
+                              }
                               width={200}
                               height={200}
                               className="shrink-0"
@@ -2530,53 +3435,6 @@ export function IDCardDesigner({
                 </div>
               </div>
 
-              {/* Rotation & Opacity */}
-              <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 mb-0.5">
-                    <span className="flex items-center gap-1">
-                      <RotateCw className="h-3 w-3" /> Rotate
-                    </span>
-                    <span className="font-semibold">
-                      {selectedEl.rotation || 0}°
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-180}
-                    max={180}
-                    value={selectedEl.rotation || 0}
-                    onChange={(e) =>
-                      updateElement(selectedEl.id, {
-                        rotation: Number(e.target.value),
-                      })
-                    }
-                    className="w-full accent-brand-600"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 mb-0.5">
-                    <span>Opacity</span>
-                    <span className="font-semibold">
-                      {Math.round((selectedEl.opacity ?? 1) * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={1}
-                    step={0.05}
-                    value={selectedEl.opacity ?? 1}
-                    onChange={(e) =>
-                      updateElement(selectedEl.id, {
-                        opacity: Number(e.target.value),
-                      })
-                    }
-                    className="w-full accent-brand-600"
-                  />
-                </div>
-              </div>
             </div>
           )}
         </Card>
