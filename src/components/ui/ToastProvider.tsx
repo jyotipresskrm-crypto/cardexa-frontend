@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const toast = useCallback(
     (title: string, options?: { description?: string; variant?: ToastVariant }) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = `toast-${crypto.randomUUID()}`;
       const item: ToastItem = {
         id,
         title,

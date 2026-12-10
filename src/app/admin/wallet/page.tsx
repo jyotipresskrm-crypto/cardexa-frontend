@@ -11,13 +11,16 @@ import {
   Info,
 } from 'lucide-react';
 import { RechargeRequest } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSystemStore } from '@/stores/useSystemStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
   Card,
+  EmptyState,
   FieldLabel,
   Modal,
   PageHeader,
@@ -35,25 +38,43 @@ const METHODS: RechargeRequest['method'][] = [
 ];
 
 export default function AdminWalletPage() {
-  const { admins, transactions, rechargeRequests, createRechargeRequest, settings } = useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const transactions = useWalletStore((s) => s.transactions);
+  const rechargeRequests = useWalletStore((s) => s.rechargeRequests);
+  const createRechargeRequest = useWalletStore((s) => s.createRechargeRequest);
+  const settings = useSystemStore((s) => s.settings);
   const { toast } = useToast();
 
-  const activeAdmin = admins.find((a) => a.id === 'adm-1') || admins[0];
-  const myTransactions = transactions.filter((t) => t.adminId === activeAdmin.id);
-  const myRecharges = rechargeRequests.filter((r) => r.adminId === activeAdmin.id);
+  const activeAdmin = admins.find((a) => a.id === activeAdminId);
+  const myTransactions = activeAdmin
+    ? transactions.filter((t) => t.adminId === activeAdmin.id)
+    : [];
+  const myRecharges = activeAdmin
+    ? rechargeRequests.filter((r) => r.adminId === activeAdmin.id)
+    : [];
 
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [amount, setAmount] = useState(2000);
   const [method, setMethod] = useState<RechargeRequest['method']>('UPI');
   const [refId, setRefId] = useState('');
 
-  const handleRechargeSubmit = (e: React.FormEvent) => {
+  if (!activeAdmin) {
+    return (
+      <EmptyState
+        title="Admin Account Not Found"
+        description="Your wallet account could not be loaded. Please sign in again."
+      />
+    );
+  }
+
+  const handleRechargeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (amount < 100) {
       toast('Minimum Recharge is ₹100', { variant: 'warning' });
       return;
     }
-    const req = createRechargeRequest({
+    const req = await createRechargeRequest({
       adminId: activeAdmin.id,
       amount: Number(amount),
       method,

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
+import Papa from 'papaparse';
 import {
   Search,
   Plus,
@@ -16,9 +17,13 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Student, StudentStatus } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
 import { useToast } from '@/components/ui/ToastProvider';
-import { exportToCSV } from '@/lib/utils';
+import { exportToCSV, generateSecureCode, getInitials } from '@/lib/utils';
+import { studentFormSchema, StudentFormValues } from '@/features/students/studentSchema';
+import { StudentFormFields } from '@/features/students/components/StudentFormFields';
 import { makeStudentAvatar } from '@/services/api/mockData';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { FlippableIDCard } from '@/components/cards/FlippableIDCard';
@@ -47,14 +52,12 @@ export function StudentsModule({
   canEdit?: boolean;
   canApprove?: boolean;
 }) {
-  const {
-    students,
-    schools,
-    templates,
-    submitNewStudent,
-    updateStudent,
-    bulkUpdateStudentStatus,
-  } = useMockStore();
+  const students = useStudentStore((s) => s.students);
+  const submitNewStudent = useStudentStore((s) => s.submitNewStudent);
+  const updateStudent = useStudentStore((s) => s.updateStudent);
+  const bulkUpdateStudentStatus = useStudentStore((s) => s.bulkUpdateStudentStatus);
+  const schools = useSchoolStore((s) => s.schools);
+  const templates = useTemplateStore((s) => s.templates);
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
@@ -74,10 +77,11 @@ export function StudentsModule({
     ? schools.filter((s) => s.adminId === adminScopeId)
     : schools;
 
-  const [form, setForm] = useState({
-    schoolId: scopedSchools[0]?.id || schools[0]?.id || '',
+  const [form, setForm] = useState<StudentFormValues & { schoolId: string }>({
+    schoolId: scopedSchools[0]?.id || '',
     studentName: '',
     fatherName: '',
+    motherName: '',
     className: 'Class 8',
     section: 'A',
     rollNumber: '',
@@ -87,6 +91,7 @@ export function StudentsModule({
     mobile: '',
     address: '',
   });
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof StudentFormValues, string>>>({});
 
   const filtered = useMemo(() => {
     const list = students.filter((s) => {
@@ -133,14 +138,16 @@ export function StudentsModule({
 
   const openAddModal = () => {
     setEditingStudent(null);
+    setFormErrors({});
     setForm({
-      schoolId: scopedSchools[0]?.id || schools[0]?.id || '',
+      schoolId: scopedSchools[0]?.id || '',
       studentName: '',
       fatherName: '',
+      motherName: '',
       className: 'Class 8',
       section: 'A',
       rollNumber: '',
-      admissionNumber: `ADM-26-${Math.floor(1000 + Math.random() * 8999)}`,
+      admissionNumber: `ADM-26-${generateSecureCode(5)}`,
       dob: '2013-06-15',
       bloodGroup: 'B+',
       mobile: '',
@@ -151,10 +158,12 @@ export function StudentsModule({
 
   const openEditModal = (stu: Student) => {
     setEditingStudent(stu);
+    setFormErrors({});
     setForm({
       schoolId: stu.schoolId,
       studentName: stu.studentName,
       fatherName: stu.fatherName,
+      motherName: stu.motherName || '',
       className: stu.className,
       section: stu.section,
       rollNumber: stu.rollNumber,
@@ -167,21 +176,33 @@ export function StudentsModule({
     setFormOpen(true);
   };
 
-  const handleSaveStudent = (e: React.FormEvent) => {
+  const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsed = studentFormSchema.safeParse(form);
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<keyof StudentFormValues, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof StudentFormValues | undefined;
+        if (key && !nextErrors[key]) nextErrors[key] = issue.message;
+      }
+      setFormErrors(nextErrors);
+      return;
+    }
+    setFormErrors({});
+    const v = parsed.data;
     if (editingStudent) {
-      updateStudent(
+      await updateStudent(
         editingStudent.id,
         {
-          studentName: form.studentName,
-          fatherName: form.fatherName,
-          className: form.className,
-          section: form.section,
-          rollNumber: form.rollNumber,
-          dob: form.dob,
-          bloodGroup: form.bloodGroup,
-          mobile: form.mobile,
-          address: form.address,
+          studentName: v.studentName,
+          fatherName: v.fatherName,
+          className: v.className,
+          section: v.section,
+          rollNumber: v.rollNumber,
+          dob: v.dob,
+          bloodGroup: v.bloodGroup,
+          mobile: v.mobile,
+          address: v.address,
         },
         'Admin'
       );
@@ -191,26 +212,21 @@ export function StudentsModule({
       });
       setFormOpen(false);
     } else {
-      const initials = form.studentName
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
-      const res = submitNewStudent({
+      const initials = getInitials(v.studentName, 'ST');
+      const res = await submitNewStudent({
         schoolId: form.schoolId,
-        studentName: form.studentName,
-        fatherName: form.fatherName,
-        className: form.className,
-        section: form.section,
-        rollNumber: form.rollNumber,
-        admissionNumber: form.admissionNumber,
-        dob: form.dob,
-        bloodGroup: form.bloodGroup,
-        mobile: form.mobile,
-        address: form.address,
+        studentName: v.studentName,
+        fatherName: v.fatherName,
+        className: v.className,
+        section: v.section,
+        rollNumber: v.rollNumber,
+        admissionNumber: v.admissionNumber,
+        dob: v.dob,
+        bloodGroup: v.bloodGroup,
+        mobile: v.mobile,
+        address: v.address,
         academicSession: '2026-27',
-        photoUrl: makeStudentAvatar(initials || 'ST', '#4338CA'),
+        photoUrl: makeStudentAvatar(initials, '#4338CA'),
         submittedBy: 'Admin Manual',
       });
       if (!res.success) {
@@ -218,7 +234,7 @@ export function StudentsModule({
         return;
       }
       toast('Student Added (-₹2 Once)', {
-        description: `${form.studentName} added. ₹${res.chargedAmount} deducted once from wallet.`,
+        description: `${v.studentName} added. ₹${res.chargedAmount} deducted once from wallet.`,
         variant: 'success',
       });
       setFormOpen(false);
@@ -249,26 +265,32 @@ export function StudentsModule({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = String(reader.result || '');
-      const lines = text.split(/\r?\n/).filter((l) => l.trim());
-      if (lines.length < 2) {
+      const parsed = Papa.parse<string[]>(text, { skipEmptyLines: true });
+      const rows = parsed.data.filter((row) => row.some((cell) => String(cell).trim() !== ''));
+      if (rows.length < 2) {
         toast('CSV Import Failed', { description: 'CSV needs a header row and at least one student row.', variant: 'error' });
         return;
       }
+      const defaultSchoolId = scopedSchools[0]?.id;
+      if (!defaultSchoolId) {
+        toast('No School Available', { description: 'Register or select a school before importing CSV records.', variant: 'error' });
+        return;
+      }
       let added = 0;
-      const defaultSchoolId = scopedSchools[0]?.id || schools[0]?.id;
-      lines.slice(1, 11).forEach((line, idx) => {
-        const cols = line.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
-        if (!cols[0]) return;
-        const res = submitNewStudent({
+      for (let idx = 0; idx < rows.slice(1).length; idx += 1) {
+        const rawCols = rows[idx + 1];
+        const cols = rawCols.map((c) => String(c || '').trim());
+        if (!cols[0]) continue;
+        const res = await submitNewStudent({
           schoolId: defaultSchoolId,
           studentName: cols[0],
           fatherName: cols[1] || 'Guardian Name',
           className: cols[2] || 'Class 8',
           section: cols[3] || 'A',
           rollNumber: cols[4] || String(idx + 50),
-          admissionNumber: cols[5] || `CSV-26-${Date.now().toString().slice(-4)}-${idx}`,
+          admissionNumber: cols[5] || `CSV-26-${generateSecureCode(5)}-${idx}`,
           dob: cols[6] || '2013-01-01',
           bloodGroup: cols[7] || 'O+',
           academicSession: '2026-27',
@@ -276,7 +298,7 @@ export function StudentsModule({
           submittedBy: 'CSV Import',
         });
         if (res.success) added += 1;
-      });
+      }
       toast('CSV Import Complete', {
         description: `Imported ${added} new student(s). Charged ₹2 once per new unique student.`,
         variant: 'success',
@@ -534,6 +556,7 @@ export function StudentsModule({
               variant="outline"
               disabled={page <= 1}
               onClick={() => setPage((p) => p - 1)}
+              aria-label="Previous page"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -545,6 +568,7 @@ export function StudentsModule({
               variant="outline"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
+              aria-label="Next page"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
@@ -622,89 +646,15 @@ export function StudentsModule({
               </select>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <FieldLabel required>Student Name</FieldLabel>
-              <input
-                required
-                value={form.studentName}
-                onChange={(e) => setForm({ ...form, studentName: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Father&apos;s Name</FieldLabel>
-              <input
-                required
-                value={form.fatherName}
-                onChange={(e) => setForm({ ...form, fatherName: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Class</FieldLabel>
-              <input
-                required
-                value={form.className}
-                onChange={(e) => setForm({ ...form, className: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Section</FieldLabel>
-              <input
-                required
-                value={form.section}
-                onChange={(e) => setForm({ ...form, section: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Roll Number</FieldLabel>
-              <input
-                required
-                value={form.rollNumber}
-                onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Admission Number</FieldLabel>
-              <input
-                required
-                disabled={Boolean(editingStudent)}
-                value={form.admissionNumber}
-                onChange={(e) => setForm({ ...form, admissionNumber: e.target.value })}
-                className={`${inputClass} ${editingStudent ? 'bg-slate-50 text-slate-500' : ''}`}
-              />
-            </div>
-            <div>
-              <FieldLabel required>Date of Birth</FieldLabel>
-              <input
-                type="date"
-                required
-                value={form.dob}
-                onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <FieldLabel>Blood Group</FieldLabel>
-              <input
-                value={form.bloodGroup}
-                onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-          </div>
-          <div>
-            <FieldLabel>Emergency Mobile</FieldLabel>
-            <input
-              value={form.mobile}
-              onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-              className={inputClass}
-            />
-          </div>
+          <StudentFormFields
+            values={form}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            errors={formErrors}
+            disableAdmissionNumber={Boolean(editingStudent)}
+            showMotherName={false}
+            showAddress={false}
+            bloodGroupMode="input"
+          />
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
               Cancel

@@ -13,12 +13,16 @@ import {
   ShieldCheck,
   Building2,
 } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useOrderStore } from '@/stores/useOrderStore';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { buildWhatsAppLink } from '@/lib/utils';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { FlippableIDCard } from '@/components/cards/FlippableIDCard';
-import { Badge, Button, Card, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
 import { SchoolPanelAccess } from '@/types';
 
 const ACCESS_ITEMS: { key: keyof SchoolPanelAccess; label: string; desc: string }[] = [
@@ -34,32 +38,48 @@ const ACCESS_ITEMS: { key: keyof SchoolPanelAccess; label: string; desc: string 
 
 export default function AdminSchoolDetailPage() {
   const params = useParams<{ id: string }>();
-  const {
-    schools,
-    students,
-    templates,
-    orders,
-    regenerateSchoolToken,
-    updateSchoolPanelAccess,
-  } = useMockStore();
+  const schools = useSchoolStore((s) => s.schools);
+  const regenerateSchoolToken = useSchoolStore((s) => s.regenerateSchoolToken);
+  const updateSchoolPanelAccess = useSchoolStore((s) => s.updateSchoolPanelAccess);
+  const students = useStudentStore((s) => s.students);
+  const templates = useTemplateStore((s) => s.templates);
+  const orders = useOrderStore((s) => s.orders);
   const { toast } = useToast();
+  const copyLink = useCopyToClipboard();
 
-  const school = schools.find((s) => s.id === params?.id) || schools[0];
+  const school = schools.find((s) => s.id === params?.id);
+  if (!school) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/admin/schools"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Schools
+        </Link>
+        <EmptyState
+          title="School Not Found"
+          description="The requested school record does not exist or may have been removed."
+          action={
+            <Link
+              href="/admin/schools"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+            >
+              Return to Schools
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
   const schoolStudents = students.filter((s) => s.schoolId === school.id);
   const schoolOrders = orders.filter((o) => o.schoolId === school.id);
-  const template =
-    templates.find((t) => t.id === school.assignedTemplateId) || templates[0];
+  const template = templates.find((t) => t.id === school.assignedTemplateId);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cardexa.co.in';
   const portalUrl = `${origin}/school/form/${school.formToken}`;
   const schoolPanelUrl = `${origin}/school-panel/${school.id}`;
-
-  const copyLink = (url: string, title: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(url).catch(() => {});
-    }
-    toast(title, { description: url, variant: 'info' });
-  };
 
   const toggleAccess = (key: keyof SchoolPanelAccess) => {
     const next = { ...school.panelAccess, [key]: !school.panelAccess[key] };
@@ -153,8 +173,8 @@ export default function AdminSchoolDetailPage() {
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() => {
-                  const next = regenerateSchoolToken(school.id);
+                onClick={async () => {
+                  const next = await regenerateSchoolToken(school.id);
                   toast('Token Regenerated', {
                     description: `New portal token: ${next}`,
                     variant: 'info',
@@ -189,14 +209,21 @@ export default function AdminSchoolDetailPage() {
         <Card className="lg:col-span-5 p-5 flex flex-col items-center justify-between">
           <div className="w-full flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-slate-900">Assigned ID Design (3D Flip)</h2>
-            <Badge variant="violet">{template.name}</Badge>
+            <Badge variant="violet">{template?.name || 'Unassigned'}</Badge>
           </div>
-          <FlippableIDCard
-            template={template}
-            data={buildCardDataFromStudent(schoolStudents[0], school)}
-            maxWidth={290}
-            verticalMaxWidth={165}
-          />
+          {template ? (
+            <FlippableIDCard
+              template={template}
+              data={buildCardDataFromStudent(schoolStudents[0], school)}
+              maxWidth={290}
+              verticalMaxWidth={165}
+            />
+          ) : (
+            <EmptyState
+              title="No Template Assigned"
+              description="Assign an ID card template to this school to preview it here."
+            />
+          )}
           <Link
             href="/admin/designer"
             className="mt-4 text-xs font-semibold text-brand-600 hover:text-brand-700"

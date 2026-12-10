@@ -4,18 +4,50 @@ import React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
 import { formatINR } from '@/lib/utils';
 import { SVGCardRenderer, buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
-import { Badge, Card, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
+import { Badge, Card, EmptyState, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
 
 export default function AdminOrderDetailPage() {
   const params = useParams<{ id: string }>();
-  const { orders, students, schools, templates } = useMockStore();
+  const orders = useOrderStore((s) => s.orders);
+  const students = useStudentStore((s) => s.students);
+  const schools = useSchoolStore((s) => s.schools);
+  const templates = useTemplateStore((s) => s.templates);
 
-  const order = orders.find((o) => o.id === params?.id) || orders[0];
-  const school = schools.find((s) => s.id === order.schoolId) || schools[0];
-  const template = templates.find((t) => t.id === order.templateId) || templates[0];
+  const order = orders.find((o) => o.id === params?.id);
+  const school = order ? schools.find((s) => s.id === order.schoolId) : undefined;
+  const template = order ? templates.find((t) => t.id === order.templateId) : undefined;
+
+  if (!order || !school || !template) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/admin/orders"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Orders
+        </Link>
+        <EmptyState
+          title="Print Order Not Found"
+          description="The requested printing order could not be found."
+          action={
+            <Link
+              href="/admin/orders"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+            >
+              Return to Orders
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
   const orderStudents = students.filter((s) => order.studentIds.includes(s.id));
 
   return (

@@ -23,9 +23,25 @@ export function formatDate(dateStr: string): string {
   }).format(date);
 }
 
+export function getInitials(name: string, fallback = 'ST'): string {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return initials || fallback;
+}
+
 export function generateId(prefix: string): string {
-  const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+  const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
   return `${prefix}-${rand}`;
+}
+
+export function generateSecureCode(length = 8): string {
+  return crypto.randomUUID().replace(/-/g, '').slice(0, length).toUpperCase();
 }
 
 export function buildWhatsAppLink(phone: string, text: string): string {

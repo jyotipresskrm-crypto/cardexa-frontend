@@ -3,9 +3,9 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, Eye, Edit2, Power, Trash2 } from 'lucide-react';
 import { AdminAccount } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useToast } from '@/components/ui/ToastProvider';
-import { formatINR } from '@/lib/utils';
+import { formatINR, getInitials } from '@/lib/utils';
 import {
   Badge,
   Button,
@@ -24,7 +24,11 @@ import {
  * Never duplicate wallet balance under Actions or in a second column within the same row.
  */
 export default function OwnerAdminsPage() {
-  const { admins, createAdmin, updateAdmin, toggleAdminStatus, deleteAdmin } = useMockStore();
+  const admins = useWalletStore((s) => s.admins);
+  const createAdmin = useWalletStore((s) => s.createAdmin);
+  const updateAdmin = useWalletStore((s) => s.updateAdmin);
+  const toggleAdminStatus = useWalletStore((s) => s.toggleAdminStatus);
+  const deleteAdmin = useWalletStore((s) => s.deleteAdmin);
   const { toast } = useToast();
 
   const [search, setSearch] = useState('');
@@ -164,12 +168,7 @@ export default function OwnerAdminsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((adm) => {
-                const initials = adm.name
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase();
+                const initials = getInitials(adm.name, 'AD');
                 return (
                   <tr key={adm.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="px-4 py-3.5">

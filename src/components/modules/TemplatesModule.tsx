@@ -2,10 +2,10 @@
 
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { Copy, Trash2, Edit2, Building2, Upload, FileCode2, Lock } from 'lucide-react';
 import { CardOrientation, IDCardTemplate, TemplateCategory } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { TEMPLATE_CATEGORIES } from '@/constants';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
@@ -21,6 +21,7 @@ import {
   inputClass,
 } from '@/components/ui/Primitives';
 import { generateId } from '@/lib/utils';
+import { svgToSafeDataUrl } from '@/lib/sanitizeSvg';
 
 export function TemplatesModule({
   basePath,
@@ -29,8 +30,12 @@ export function TemplatesModule({
   basePath: '/owner' | '/admin';
   readOnly?: boolean;
 }) {
-  const { templates, schools, saveTemplate, duplicateTemplate, deleteTemplate, assignTemplateToSchool } =
-    useMockStore();
+  const templates = useTemplateStore((s) => s.templates);
+  const saveTemplate = useTemplateStore((s) => s.saveTemplate);
+  const duplicateTemplate = useTemplateStore((s) => s.duplicateTemplate);
+  const deleteTemplate = useTemplateStore((s) => s.deleteTemplate);
+  const schools = useSchoolStore((s) => s.schools);
+  const assignTemplateToSchool = useSchoolStore((s) => s.assignTemplateToSchool);
   const { toast } = useToast();
 
   const [category, setCategory] = useState<string>('All');
@@ -56,11 +61,19 @@ export function TemplatesModule({
   const sampleData = buildCardDataFromStudent();
 
   const readSvgFile = (file: File, setter: (val: string) => void) => {
+    const isSvg =
+      file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml';
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') setter(reader.result);
+      if (typeof reader.result === 'string') {
+        setter(isSvg ? svgToSafeDataUrl(reader.result) : reader.result);
+      }
     };
-    reader.readAsDataURL(file);
+    if (isSvg) {
+      reader.readAsText(file);
+    } else {
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSaveUploadedSvg = (e: React.FormEvent) => {
@@ -224,11 +237,10 @@ export function TemplatesModule({
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((tpl, idx) => (
-          <motion.div
+          <div
             key={tpl.id}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, delay: idx * 0.04 }}
+            className="animate-fadeUp"
+            style={{ animationDelay: `${Math.min(idx, 12) * 40}ms` }}
           >
             <Card className="overflow-hidden flex flex-col justify-between h-full hover:shadow-card-hover transition-shadow">
               <div className="p-5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-center min-h-[220px]">
@@ -286,6 +298,7 @@ export function TemplatesModule({
                       variant="ghost"
                       onClick={() => setDeleteId(tpl.id)}
                       className="ml-auto text-red-600 hover:bg-red-50"
+                      aria-label={`Delete template ${tpl.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -293,7 +306,7 @@ export function TemplatesModule({
                 )}
               </div>
             </Card>
-          </motion.div>
+          </div>
         ))}
       </div>
 

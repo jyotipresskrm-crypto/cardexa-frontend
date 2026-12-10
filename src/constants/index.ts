@@ -12,7 +12,7 @@ export const A4 = {
   ROWS: 5,
   CARDS_PER_SHEET: 10,
   DEFAULT_MARGIN_LEFT_MM: 14.4, // (210 - (85.6*2 + 10)) / 2 = 14.4mm
-  DEFAULT_MARGIN_TOP_MM: 10.5,  // (297 - (54*5 + 6*4)) / 2 = 1.5 -> using 4mm gap: (297 - (270 + 16))/2 = 5.5mm
+  DEFAULT_MARGIN_TOP_MM: 5.5,   // (297 - (54*5 + 4*4)) / 2 = 5.5mm
   DEFAULT_GAP_X_MM: 10,
   DEFAULT_GAP_Y_MM: 4,
 } as const;

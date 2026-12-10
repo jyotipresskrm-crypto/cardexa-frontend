@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X, AlertTriangle, Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -194,13 +194,41 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div
       data-no-print="true"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onCloseRef.current();
+        }
+      }}
       className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={cn(
           'relative w-full rounded-2xl border border-slate-200 bg-white shadow-xl my-8',
           maxWidth
@@ -208,7 +236,9 @@ export function Modal({
       >
         <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+            <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+              {title}
+            </h2>
             {description && (
               <p className="mt-0.5 text-xs text-slate-500">{description}</p>
             )}
@@ -309,12 +339,14 @@ export function Skeleton({ className }: { className?: string }) {
 export function FieldLabel({
   children,
   required,
+  htmlFor,
 }: {
   children: React.ReactNode;
   required?: boolean;
+  htmlFor?: string;
 }) {
   return (
-    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold text-slate-700">
       {children}
       {required && <span className="ml-0.5 text-red-500">*</span>}
     </label>

@@ -4,7 +4,11 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Printer, ClipboardList } from 'lucide-react';
 import { OrderStatus, PrintMode } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatINR } from '@/lib/utils';
 import {
@@ -38,7 +42,13 @@ export function OrdersModule({
   adminScopeId?: string;
   canCreate?: boolean;
 }) {
-  const { orders, schools, students, templates, createOrder, updateOrderStatus } = useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const orders = useOrderStore((s) => s.orders);
+  const createOrder = useOrderStore((s) => s.createOrder);
+  const updateOrderStatus = useOrderStore((s) => s.updateOrderStatus);
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const templates = useTemplateStore((s) => s.templates);
   const { toast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState('all');
@@ -49,7 +59,7 @@ export function OrdersModule({
     : schools;
 
   const [form, setForm] = useState({
-    schoolId: scopedSchools[0]?.id || schools[0]?.id || '',
+    schoolId: scopedSchools[0]?.id || '',
     templateId: templates[0]?.id || '',
     printMode: 'front_and_back' as PrintMode,
     notes: '',
@@ -63,13 +73,22 @@ export function OrdersModule({
     });
   }, [adminScopeId, orders, statusFilter]);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const schoolStudents = students.filter(
       (s) => s.schoolId === form.schoolId && s.status !== 'Rejected'
     );
-    const created = createOrder({
-      adminId: adminScopeId || 'adm-1',
+    const selectedSchool = schools.find((s) => s.id === form.schoolId);
+    const resolvedAdminId = adminScopeId || activeAdminId || selectedSchool?.adminId || '';
+    if (!resolvedAdminId || !form.schoolId) {
+      toast('Select a School', {
+        description: 'Cannot create a print order without an assigned school and admin.',
+        variant: 'error',
+      });
+      return;
+    }
+    const created = await createOrder({
+      adminId: resolvedAdminId,
       schoolId: form.schoolId,
       templateId: form.templateId,
       studentIds: schoolStudents.map((s) => s.id),

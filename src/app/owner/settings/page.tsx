@@ -2,12 +2,14 @@
 
 import React, { useState } from 'react';
 import { Save, Shield } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Button, Card, FieldLabel, PageHeader, inputClass } from '@/components/ui/Primitives';
 
 export default function OwnerSettingsPage() {
-  const { settings, auditLogs, updateSettings } = useMockStore();
+  const settings = useSystemStore((s) => s.settings);
+  const auditLogs = useSystemStore((s) => s.auditLogs);
+  const updateSettings = useSystemStore((s) => s.updateSettings);
   const { toast } = useToast();
   const [form, setForm] = useState(settings);
 

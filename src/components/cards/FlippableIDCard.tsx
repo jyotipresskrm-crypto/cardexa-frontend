@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import { FlipHorizontal } from 'lucide-react';
 import { IDCardTemplate } from '@/types';
 import { CardRenderData, SVGCardRenderer } from './SVGCardRenderer';
@@ -31,23 +30,24 @@ export function FlippableIDCard({
 
   return (
     <div className="flex flex-col items-center gap-3 w-full">
-      <div
-        className="w-full cursor-pointer select-none"
+      <button
+        type="button"
+        className="w-full cursor-pointer select-none text-left focus:outline-none focus:ring-2 focus:ring-brand-500/40 rounded-xl"
         style={{
           perspective: '1200px',
           maxWidth: `${isVertical ? verticalMaxWidth : maxWidth}px`,
         }}
         onClick={() => template.hasBackSide && setIsBack((v) => !v)}
+        aria-label={template.hasBackSide ? 'Flip ID card front and back' : 'ID card preview'}
         title={template.hasBackSide ? 'Click card to flip Front / Back' : undefined}
       >
-        <motion.div
-          animate={{ rotateY: isBack ? 180 : 0 }}
-          transition={{ type: 'spring', stiffness: 180, damping: 20 }}
+        <div
           style={{
             transformStyle: 'preserve-3d',
+            transform: isBack ? 'rotateY(180deg)' : 'rotateY(0deg)',
             aspectRatio: isVertical ? '54 / 85.6' : '85.6 / 54',
           }}
-          className="relative w-full"
+          className="relative w-full transition-transform duration-500 ease-out"
         >
           {/* Front Face */}
           <div
@@ -67,8 +67,8 @@ export function FlippableIDCard({
           >
             <SVGCardRenderer template={template} side="back" data={data} className="w-full h-full" />
           </div>
-        </motion.div>
-      </div>
+        </div>
+      </button>
 
       {showFlipButton && template.hasBackSide && (
         <Button

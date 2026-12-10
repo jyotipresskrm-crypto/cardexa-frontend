@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Printer,
   Sliders,
@@ -10,8 +10,11 @@ import {
   Layers,
   AlertCircle,
 } from 'lucide-react';
-import { DuplexMode, PrintCalibration, PrintMode, Student } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { DuplexMode, PrintMode, Student } from '@/types';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { A4, CR80 } from '@/constants';
 import { SVGCardRenderer, buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { Badge, Button, Card, FieldLabel, inputClass } from '@/components/ui/Primitives';
@@ -31,7 +34,11 @@ export function PrintCenterModule({
   adminScopeId?: string;
   schoolScopeId?: string;
 }) {
-  const { schools, students, templates } = useMockStore();
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const templates = useTemplateStore((s) => s.templates);
+  const calibration = useSystemStore((s) => s.printCalibration);
+  const setCalibration = useSystemStore((s) => s.setPrintCalibration);
 
   const availableSchools = schools.filter((s) => {
     if (schoolScopeId && s.id !== schoolScopeId) return false;
@@ -47,17 +54,6 @@ export function PrintCenterModule({
     availableSchools[0]?.assignedTemplateId || templates[0]?.id || ''
   );
   const [printMode, setPrintMode] = useState<PrintMode>('front_and_back');
-  const [calibration, setCalibration] = useState<PrintCalibration>({
-    marginTopMm: 5.5,
-    marginLeftMm: 14.4,
-    gapXMm: 10,
-    gapYMm: 4,
-    backOffsetXMm: 0,
-    backOffsetYMm: 0,
-    showCutGuides: true,
-    showRegistrationMarks: true,
-    duplexMode: 'long_edge',
-  });
 
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
@@ -70,16 +66,28 @@ export function PrintCenterModule({
   }, [adminScopeId, schoolScopeId, selectedClass, selectedSchoolId, students]);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(() =>
-    filteredStudents.slice(0, 10).map((s) => s.id)
+    filteredStudents.slice(0, A4.CARDS_PER_SHEET).map((s) => s.id)
   );
+
+  // Reset selected students whenever school or class filters change so stale
+  // student IDs from a previous filter never linger in selection state.
+  useEffect(() => {
+    setSelectedStudentIds(filteredStudents.slice(0, A4.CARDS_PER_SHEET).map((s) => s.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSchoolId, selectedClass, schoolScopeId, adminScopeId]);
 
   const classesForSchool = useMemo(() => {
     const set = new Set<string>();
     students
-      .filter((s) => (selectedSchoolId === 'all' ? true : s.schoolId === selectedSchoolId))
+      .filter((s) => {
+        if (schoolScopeId && s.schoolId !== schoolScopeId) return false;
+        if (adminScopeId && s.adminId !== adminScopeId) return false;
+        if (selectedSchoolId !== 'all' && s.schoolId !== selectedSchoolId) return false;
+        return true;
+      })
       .forEach((s) => set.add(s.className));
     return Array.from(set);
-  }, [selectedSchoolId, students]);
+  }, [adminScopeId, schoolScopeId, selectedSchoolId, students]);
 
   const activeTemplate =
     templates.find((t) => t.id === selectedTemplateId) || templates[0];
@@ -287,6 +295,7 @@ export function PrintCenterModule({
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedSchoolId(val);
+                    setSelectedClass('all');
                     const sch = schools.find((s) => s.id === val);
                     if (sch) setSelectedTemplateId(sch.assignedTemplateId);
                   }}

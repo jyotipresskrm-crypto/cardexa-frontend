@@ -2,13 +2,14 @@
 
 import React from 'react';
 import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatINR } from '@/lib/utils';
 import { Badge, Button, Card, PageHeader, statusBadgeVariant } from '@/components/ui/Primitives';
 
 export default function OwnerPaymentsPage() {
-  const { rechargeRequests, processRechargeRequest } = useMockStore();
+  const rechargeRequests = useWalletStore((s) => s.rechargeRequests);
+  const processRechargeRequest = useWalletStore((s) => s.processRechargeRequest);
   const { toast } = useToast();
 
   return (

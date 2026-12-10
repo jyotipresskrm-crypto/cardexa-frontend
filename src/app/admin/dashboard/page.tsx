@@ -12,13 +12,30 @@ import {
   ArrowRight,
   Clock,
 } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { formatINR } from '@/lib/utils';
-import { Badge, Card, PageHeader, StatCard, statusBadgeVariant } from '@/components/ui/Primitives';
+import { Badge, Card, EmptyState, PageHeader, StatCard, statusBadgeVariant } from '@/components/ui/Primitives';
 
 export default function AdminDashboardPage() {
-  const { admins, schools, students, orders } = useMockStore();
-  const activeAdmin = admins.find((a) => a.id === 'adm-1') || admins[0];
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const orders = useOrderStore((s) => s.orders);
+  const activeAdmin = admins.find((a) => a.id === activeAdminId);
+
+  if (!activeAdmin) {
+    return (
+      <EmptyState
+        title="Admin Account Not Found"
+        description="Your active printing press profile could not be loaded. Please sign in again."
+      />
+    );
+  }
   const mySchools = schools.filter((s) => s.adminId === activeAdmin.id);
   const myStudents = students.filter((s) => s.adminId === activeAdmin.id);
   const myOrders = orders.filter((o) => o.adminId === activeAdmin.id);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { AuthUser, UserRole } from '@/types';
 import { DEFAULT_SUB_ADMIN_PERMISSIONS } from '@/services/api/mockData';
 
@@ -54,8 +54,30 @@ const DEMO_USERS: Record<UserRole, AuthUser> = {
   },
 };
 
+const SESSION_COOKIE_NAME = 'cardexa_session';
+
+function readSessionRoleCookie(): UserRole | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${SESSION_COOKIE_NAME}=`));
+  if (!match) return null;
+  const val = decodeURIComponent(match.split('=')[1] || '') as UserRole;
+  return val in DEMO_USERS ? val : null;
+}
+
+function writeSessionRoleCookie(role: UserRole | null) {
+  if (typeof document === 'undefined') return;
+  if (!role) {
+    document.cookie = `${SESSION_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`;
+    return;
+  }
+  document.cookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(role)}; path=/; max-age=86400; SameSite=Lax`;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
+  isAuthLoading: boolean;
   loginAsRole: (role: UserRole, identifier?: string) => AuthUser;
   logout: () => void;
   updateProfile: (patch: Partial<AuthUser>) => void;
@@ -65,7 +87,16 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(DEMO_USERS.admin);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const role = readSessionRoleCookie();
+    if (role) {
+      setUser(DEMO_USERS[role]);
+    }
+    setIsAuthLoading(false);
+  }, []);
 
   const loginAsRole = useCallback((role: UserRole, identifier?: string) => {
     const base = DEMO_USERS[role];
@@ -73,11 +104,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...base,
       email: identifier && identifier.includes('@') ? identifier : base.email,
     };
+    writeSessionRoleCookie(role);
     setUser(nextUser);
     return nextUser;
   }, []);
 
   const logout = useCallback(() => {
+    writeSessionRoleCookie(null);
     setUser(null);
   }, []);
 
@@ -99,8 +132,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loginAsRole, logout, updateProfile, getRoleHomePath }),
-    [user, loginAsRole, logout, updateProfile, getRoleHomePath]
+    () => ({ user, isAuthLoading, loginAsRole, logout, updateProfile, getRoleHomePath }),
+    [user, isAuthLoading, loginAsRole, logout, updateProfile, getRoleHomePath]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

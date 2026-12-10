@@ -1,8 +1,5 @@
-'use client';
-
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,11 +9,10 @@ import {
   Building2,
   ShieldCheck,
   Smartphone,
-  ChevronDown,
-  Layers,
   Sparkles,
 } from 'lucide-react';
 import { Card, Badge } from '@/components/ui/Primitives';
+import { FaqAccordion } from '@/components/public/FaqAccordion';
 
 const FEATURES = [
   {
@@ -79,20 +75,13 @@ const FAQS = [
 ];
 
 export default function HomePage() {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
   return (
     <div>
       {/* Hero */}
       <section className="relative overflow-hidden bg-white border-b border-slate-200/80">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-12 items-center">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
-              className="lg:col-span-6"
-            >
+            <div className="lg:col-span-6 animate-fadeUp">
               <Badge variant="info" className="mb-4">
                 Built for Commercial Printing Presses
               </Badge>
@@ -140,14 +129,12 @@ export default function HomePage() {
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" /> ₹2 Once Per New Student
                 </span>
               </div>
-            </motion.div>
+            </div>
 
             {/* Dashboard Preview Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.1 }}
-              className="lg:col-span-6"
+            <div
+              className="lg:col-span-6 animate-fadeUp"
+              style={{ animationDelay: '100ms' }}
             >
               <div className="rounded-2xl border border-slate-200 bg-navy-900 p-4 shadow-2xl">
                 <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
@@ -201,7 +188,7 @@ export default function HomePage() {
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
@@ -339,35 +326,7 @@ export default function HomePage() {
           <h2 className="text-2xl font-bold text-slate-900 text-center mb-8">
             Frequently Asked Questions
           </h2>
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50"
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-slate-500 transition-transform ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-                      {item.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <FaqAccordion items={FAQS} />
         </div>
       </section>
     </div>

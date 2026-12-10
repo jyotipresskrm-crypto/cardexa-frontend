@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -25,15 +26,38 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Student } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
 import { useAuth } from '@/services/auth/authContext';
 import { useToast } from '@/components/ui/ToastProvider';
-import { buildWhatsAppLink } from '@/lib/utils';
+import { buildWhatsAppLink, generateSecureCode, getInitials } from '@/lib/utils';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { useImageUpload } from '@/hooks/useImageUpload';
+import { studentFormSchema, StudentFormValues } from '@/features/students/studentSchema';
+import { StudentFormFields } from '@/features/students/components/StudentFormFields';
 import { makeStudentAvatar } from '@/services/api/mockData';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { FlippableIDCard } from '@/components/cards/FlippableIDCard';
-import { IDCardDesigner } from '@/components/designer/IDCardDesigner';
-import { PrintCenterModule } from '@/components/printing/PrintCenterModule';
+const IDCardDesigner = dynamic(
+  () => import('@/components/designer/IDCardDesigner').then((m) => m.IDCardDesigner),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[580px] w-full animate-pulse rounded-2xl border border-slate-200 bg-slate-100" />
+    ),
+  }
+);
+
+const PrintCenterModule = dynamic(
+  () => import('@/components/printing/PrintCenterModule').then((m) => m.PrintCenterModule),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[580px] w-full animate-pulse rounded-2xl border border-slate-200 bg-slate-100" />
+    ),
+  }
+);
 import {
   Badge,
   Button,
@@ -53,16 +77,16 @@ export default function DedicatedSchoolPanelPage() {
   const router = useRouter();
   const { logout } = useAuth();
   const { toast } = useToast();
-  const {
-    schools,
-    students,
-    templates,
-    submitNewStudent,
-    updateStudent,
-    bulkUpdateStudentStatus,
-  } = useMockStore();
+  const copyToClipboard = useCopyToClipboard();
+  const handleImageUpload = useImageUpload({ maxSizeMb: 5 });
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const submitNewStudent = useStudentStore((s) => s.submitNewStudent);
+  const updateStudent = useStudentStore((s) => s.updateStudent);
+  const bulkUpdateStudentStatus = useStudentStore((s) => s.bulkUpdateStudentStatus);
+  const templates = useTemplateStore((s) => s.templates);
 
-  const school = schools.find((s) => s.id === params?.schoolId) || schools[0];
+  const school = schools.find((s) => s.id === params?.schoolId);
   const [tab, setTab] = useState<SchoolTab>('overview');
 
   // Student list & mistake-editing state
@@ -73,7 +97,7 @@ export default function DedicatedSchoolPanelPage() {
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<StudentFormValues & { photoUrl: string }>({
     studentName: '',
     fatherName: '',
     motherName: '',
@@ -87,6 +111,7 @@ export default function DedicatedSchoolPanelPage() {
     address: '',
     photoUrl: '',
   });
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof StudentFormValues, string>>>({});
 
   const schoolStudents = useMemo(
     () => (school ? students.filter((s) => s.schoolId === school.id) : []),
@@ -122,8 +147,19 @@ export default function DedicatedSchoolPanelPage() {
   }
 
   const access = school.panelAccess;
-  const template =
-    templates.find((t) => t.id === school.assignedTemplateId) || templates[0];
+  const template = templates.find((t) => t.id === school.assignedTemplateId);
+  if (!template) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+        <Card className="p-8 text-center max-w-md space-y-3">
+          <EmptyState
+            title="ID Card Template Not Found"
+            description="No active ID card template is assigned to this school. Please contact your printing press admin."
+          />
+        </Card>
+      </div>
+    );
+  }
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cardexa.co.in';
   const publicFormUrl = `${origin}/school/form/${school.formToken}`;
@@ -150,6 +186,7 @@ export default function DedicatedSchoolPanelPage() {
 
   const openAddModal = () => {
     setEditingStudent(null);
+    setFormErrors({});
     setForm({
       studentName: '',
       fatherName: '',
@@ -157,7 +194,7 @@ export default function DedicatedSchoolPanelPage() {
       className: 'Class 8',
       section: 'A',
       rollNumber: '',
-      admissionNumber: `${school.code}-26-${Math.floor(1000 + Math.random() * 9000)}`,
+      admissionNumber: `${school.code}-26-${generateSecureCode(4)}`,
       dob: '2013-08-15',
       bloodGroup: 'B+',
       mobile: '',
@@ -169,6 +206,7 @@ export default function DedicatedSchoolPanelPage() {
 
   const openEditModal = (stu: Student) => {
     setEditingStudent(stu);
+    setFormErrors({});
     setForm({
       studentName: stu.studentName,
       fatherName: stu.fatherName,
@@ -187,74 +225,65 @@ export default function DedicatedSchoolPanelPage() {
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast('Invalid Image', { description: 'Please upload a JPG or PNG photo.', variant: 'error' });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, photoUrl: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    handleImageUpload(e, (dataUrl) => setForm((prev) => ({ ...prev, photoUrl: dataUrl })));
   };
 
-  const handleSaveStudent = (e: React.FormEvent) => {
+  const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsed = studentFormSchema.safeParse(form);
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<keyof StudentFormValues, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof StudentFormValues | undefined;
+        if (key && !nextErrors[key]) nextErrors[key] = issue.message;
+      }
+      setFormErrors(nextErrors);
+      return;
+    }
+    setFormErrors({});
+    const v = parsed.data;
     const resolvedPhoto =
       form.photoUrl ||
-      makeStudentAvatar(
-        (form.studentName || 'ST')
-          .split(' ')
-          .map((w) => w[0])
-          .join('')
-          .slice(0, 2)
-          .toUpperCase(),
-        school.logoColor
-      );
+      makeStudentAvatar(getInitials(v.studentName, 'ST'), school.logoColor);
 
     if (editingStudent) {
-      updateStudent(
+      await updateStudent(
         editingStudent.id,
         {
-          studentName: form.studentName.trim(),
-          fatherName: form.fatherName.trim(),
-          motherName: form.motherName.trim() || undefined,
-          className: form.className.trim(),
-          section: form.section.trim(),
-          rollNumber: form.rollNumber.trim(),
-          admissionNumber: form.admissionNumber.trim(),
-          dob: form.dob,
-          bloodGroup: form.bloodGroup,
-          mobile: form.mobile.trim() || undefined,
-          address: form.address.trim() || undefined,
+          studentName: v.studentName,
+          fatherName: v.fatherName,
+          motherName: v.motherName || undefined,
+          className: v.className,
+          section: v.section,
+          rollNumber: v.rollNumber,
+          admissionNumber: v.admissionNumber,
+          dob: v.dob,
+          bloodGroup: v.bloodGroup,
+          mobile: v.mobile || undefined,
+          address: v.address || undefined,
           photoUrl: resolvedPhoto,
         },
         `${school.name} Panel`
       );
       toast('Student Mistake Fixed (₹0 FREE)', {
-        description: `${form.studentName}'s details & ID card preview have been updated.`,
+        description: `${v.studentName}'s details & ID card preview have been updated.`,
         variant: 'success',
       });
       setFormOpen(false);
     } else {
-      const res = submitNewStudent({
+      const res = await submitNewStudent({
         schoolId: school.id,
-        studentName: form.studentName.trim(),
-        fatherName: form.fatherName.trim(),
-        motherName: form.motherName.trim() || undefined,
-        className: form.className.trim(),
-        section: form.section.trim(),
-        rollNumber: form.rollNumber.trim(),
-        admissionNumber: form.admissionNumber.trim(),
-        dob: form.dob,
-        bloodGroup: form.bloodGroup,
-        mobile: form.mobile.trim() || undefined,
-        address: form.address.trim() || undefined,
+        studentName: v.studentName,
+        fatherName: v.fatherName,
+        motherName: v.motherName || undefined,
+        className: v.className,
+        section: v.section,
+        rollNumber: v.rollNumber,
+        admissionNumber: v.admissionNumber,
+        dob: v.dob,
+        bloodGroup: v.bloodGroup,
+        mobile: v.mobile || undefined,
+        address: v.address || undefined,
         academicSession: school.academicSession,
         photoUrl: resolvedPhoto,
         submittedBy: 'School Portal',
@@ -297,15 +326,7 @@ export default function DedicatedSchoolPanelPage() {
       academicSession: school.academicSession,
       photoUrl:
         form.photoUrl ||
-        makeStudentAvatar(
-          (form.studentName || 'ST')
-            .split(' ')
-            .map((w) => w[0])
-            .join('')
-            .slice(0, 2)
-            .toUpperCase(),
-          school.logoColor
-        ),
+        makeStudentAvatar(getInitials(form.studentName, 'ST'), school.logoColor),
     },
     school
   );
@@ -498,10 +519,7 @@ export default function DedicatedSchoolPanelPage() {
                       <Button
                         size="xs"
                         variant="outline"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(publicFormUrl).catch(() => {});
-                          toast('Link Copied!', { description: publicFormUrl, variant: 'info' });
-                        }}
+                        onClick={() => copyToClipboard(publicFormUrl, 'Link Copied!')}
                       >
                         <Copy className="h-3.5 w-3.5" /> Copy Link
                       </Button>
@@ -738,114 +756,12 @@ export default function DedicatedSchoolPanelPage() {
       >
         <form onSubmit={handleSaveStudent} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-12">
-            <div className="md:col-span-7 grid gap-3 sm:grid-cols-2">
-              <div>
-                <FieldLabel required>Student Full Name</FieldLabel>
-                <input
-                  required
-                  value={form.studentName}
-                  onChange={(e) => setForm({ ...form, studentName: e.target.value })}
-                  className={inputClass}
-                  placeholder="e.g., Aarav Mishra"
-                />
-              </div>
-              <div>
-                <FieldLabel required>Father&apos;s Name</FieldLabel>
-                <input
-                  required
-                  value={form.fatherName}
-                  onChange={(e) => setForm({ ...form, fatherName: e.target.value })}
-                  className={inputClass}
-                  placeholder="e.g., Rajesh Mishra"
-                />
-              </div>
-              <div>
-                <FieldLabel>Mother&apos;s Name</FieldLabel>
-                <input
-                  value={form.motherName}
-                  onChange={(e) => setForm({ ...form, motherName: e.target.value })}
-                  className={inputClass}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <FieldLabel required>Class</FieldLabel>
-                  <input
-                    required
-                    value={form.className}
-                    onChange={(e) => setForm({ ...form, className: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <FieldLabel required>Section</FieldLabel>
-                  <input
-                    required
-                    value={form.section}
-                    onChange={(e) => setForm({ ...form, section: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-              <div>
-                <FieldLabel required>Roll Number</FieldLabel>
-                <input
-                  required
-                  value={form.rollNumber}
-                  onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <FieldLabel required>Admission No.</FieldLabel>
-                <input
-                  required
-                  value={form.admissionNumber}
-                  onChange={(e) => setForm({ ...form, admissionNumber: e.target.value })}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <FieldLabel required>Date of Birth</FieldLabel>
-                <input
-                  type="date"
-                  required
-                  value={form.dob}
-                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <FieldLabel>Blood Group</FieldLabel>
-                <select
-                  value={form.bloodGroup}
-                  onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
-                  className={inputClass}
-                >
-                  {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
-                    <option key={bg} value={bg}>
-                      {bg}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <FieldLabel>Mobile Number</FieldLabel>
-                <input
-                  value={form.mobile}
-                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                  className={inputClass}
-                  placeholder="+91 98390..."
-                />
-              </div>
-              <div>
-                <FieldLabel>Address</FieldLabel>
-                <input
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className={inputClass}
-                />
-              </div>
+            <div className="md:col-span-7">
+              <StudentFormFields
+                values={form}
+                onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                errors={formErrors}
+              />
             </div>
 
             {/* Right column: Photo Upload + Live 3D Card Preview */}

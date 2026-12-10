@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Wallet, PlusCircle, MinusCircle } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatINR } from '@/lib/utils';
 import {
@@ -17,7 +17,9 @@ import {
 } from '@/components/ui/Primitives';
 
 export default function OwnerWalletPage() {
-  const { admins, transactions, adjustAdminWallet } = useMockStore();
+  const admins = useWalletStore((s) => s.admins);
+  const transactions = useWalletStore((s) => s.transactions);
+  const adjustAdminWallet = useWalletStore((s) => s.adjustAdminWallet);
   const { toast } = useToast();
 
   const [modalMode, setModalMode] = useState<'credit' | 'debit' | null>(null);
@@ -26,7 +28,7 @@ export default function OwnerWalletPage() {
   const [reason, setReason] = useState('');
   const [authorized, setAuthorized] = useState(false);
 
-  const handleAdjust = (e: React.FormEvent) => {
+  const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!modalMode) return;
     if (modalMode === 'debit' && !authorized) {
@@ -36,7 +38,7 @@ export default function OwnerWalletPage() {
       });
       return;
     }
-    const res = adjustAdminWallet(
+    const res = await adjustAdminWallet(
       adminId,
       modalMode,
       Number(amount),

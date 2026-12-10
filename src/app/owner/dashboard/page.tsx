@@ -15,7 +15,11 @@ import {
   CheckCircle2,
   XCircle,
 } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { MONTHLY_ANALYTICS } from '@/services/api/mockData';
 import { formatINR } from '@/lib/utils';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -30,15 +34,13 @@ import {
 } from '@/components/ui/Primitives';
 
 export default function OwnerDashboardPage() {
-  const {
-    admins,
-    schools,
-    students,
-    orders,
-    rechargeRequests,
-    auditLogs,
-    processRechargeRequest,
-  } = useMockStore();
+  const admins = useWalletStore((s) => s.admins);
+  const rechargeRequests = useWalletStore((s) => s.rechargeRequests);
+  const processRechargeRequest = useWalletStore((s) => s.processRechargeRequest);
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const orders = useOrderStore((s) => s.orders);
+  const auditLogs = useSystemStore((s) => s.auditLogs);
   const { toast } = useToast();
 
   const activeAdmins = admins.filter((a) => a.status === 'Active').length;

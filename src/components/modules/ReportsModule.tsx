@@ -2,7 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import { Download, Printer, GraduationCap, CheckCircle2, Clock, Wallet } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useOrderStore } from '@/stores/useOrderStore';
 import { MONTHLY_ANALYTICS } from '@/services/api/mockData';
 import { exportToCSV, formatINR } from '@/lib/utils';
 import { BarChartCard, LineChartCard } from '@/components/charts/AnalyticsCharts';
@@ -10,7 +13,11 @@ import { Button, Card, PageHeader, StatCard, inputClass } from '@/components/ui/
 import { useToast } from '@/components/ui/ToastProvider';
 
 export function ReportsModule({ adminScopeId }: { adminScopeId?: string }) {
-  const { students, schools, admins, orders, transactions } = useMockStore();
+  const students = useStudentStore((s) => s.students);
+  const schools = useSchoolStore((s) => s.schools);
+  const admins = useWalletStore((s) => s.admins);
+  const transactions = useWalletStore((s) => s.transactions);
+  const orders = useOrderStore((s) => s.orders);
   const { toast } = useToast();
   const [schoolFilter, setSchoolFilter] = useState('all');
   const [adminFilter, setAdminFilter] = useState(adminScopeId || 'all');

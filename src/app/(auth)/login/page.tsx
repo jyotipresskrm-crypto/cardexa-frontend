@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { Lock, ArrowRight, ShieldCheck, Building2, Printer, Crown } from 'lucide-react';
 import { UserRole } from '@/types';
 import { useAuth } from '@/services/auth/authContext';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Button, Card, FieldLabel, inputClass } from '@/components/ui/Primitives';
 
@@ -24,7 +24,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const { loginAsRole, getRoleHomePath } = useAuth();
-  const { schools } = useMockStore();
+  const schools = useSchoolStore((s) => s.schools);
   const { toast } = useToast();
   const [selectedRole, setSelectedRole] = useState<'owner' | 'admin' | 'school'>('admin');
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>(schools[0]?.id || 'sch-1');
@@ -52,7 +52,13 @@ export default function LoginPage() {
           : `Opening isolated ${selectedRole} panel.`,
       variant: 'success',
     });
-    if (selectedRole === 'school') {
+    const nextParam =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null;
+    if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+      router.push(nextParam);
+    } else if (selectedRole === 'school') {
       router.push(`/school-panel/${selectedSchoolId}`);
     } else {
       router.push(getRoleHomePath(selectedRole as UserRole));
