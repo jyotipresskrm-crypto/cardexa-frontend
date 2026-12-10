@@ -13,24 +13,36 @@ import {
   ZoomIn,
   Building2,
 } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { useToast } from '@/components/ui/ToastProvider';
+import { getInitials } from '@/lib/utils';
+import { useImageUpload } from '@/hooks/useImageUpload';
+import { studentFormSchema, StudentFormValues } from '@/features/students/studentSchema';
+import { StudentFormFields } from '@/features/students/components/StudentFormFields';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { FlippableIDCard } from '@/components/cards/FlippableIDCard';
-import { Badge, Button, Card, FieldLabel, inputClass } from '@/components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, FieldLabel, inputClass } from '@/components/ui/Primitives';
 import { makeStudentAvatar } from '@/services/api/mockData';
 
 export default function SchoolDataEntryPortalPage() {
   const params = useParams<{ token: string }>();
-  const token = params?.token || 'CMA-LKO-2026-TOKEN';
-  const { schools, templates, submitNewStudent, settings } = useMockStore();
+  const token = params?.token || '';
+  const schools = useSchoolStore((s) => s.schools);
+  const templates = useTemplateStore((s) => s.templates);
+  const submitNewStudent = useStudentStore((s) => s.submitNewStudent);
+  const settings = useSystemStore((s) => s.settings);
   const { toast } = useToast();
+  const handleImageUpload = useImageUpload({ maxSizeMb: 5 });
 
-  const school = schools.find((s) => s.formToken === token) || schools[0];
-  const template =
-    templates.find((t) => t.id === school?.assignedTemplateId) || templates[0];
+  const school = schools.find((s) => s.formToken === token);
+  const template = school
+    ? templates.find((t) => t.id === school.assignedTemplateId)
+    : undefined;
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<StudentFormValues & { customNote: string }>({
     studentName: '',
     fatherName: '',
     motherName: '',
@@ -44,6 +56,7 @@ export default function SchoolDataEntryPortalPage() {
     mobile: '',
     customNote: '',
   });
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof StudentFormValues, string>>>({});
 
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [photoZoom, setPhotoZoom] = useState<number>(1);
@@ -67,6 +80,26 @@ export default function SchoolDataEntryPortalPage() {
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  if (!school || !template) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
+        <Card className="max-w-md w-full p-8 text-center space-y-3">
+          <Building2 className="h-10 w-10 text-slate-400 mx-auto" />
+          <h1 className="text-lg font-bold text-slate-900">Invalid or Expired School Link</h1>
+          <p className="text-xs text-slate-500">
+            This student data-entry link is no longer valid. Please request a fresh link from your printing press.
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Back to CARDEXA Home
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   const startCamera = async () => {
     setCameraError('');
@@ -105,23 +138,7 @@ export default function SchoolDataEntryPortalPage() {
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast('Invalid File', { description: 'Please upload a JPG or PNG image.', variant: 'error' });
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast('File Too Large', { description: 'Maximum allowed photo size is 5 MB.', variant: 'error' });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPhotoUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    handleImageUpload(e, setPhotoUrl);
   };
 
   const liveCardData = buildCardDataFromStudent(
@@ -138,41 +155,42 @@ export default function SchoolDataEntryPortalPage() {
       academicSession: school?.academicSession || '2026-27',
       photoUrl:
         photoUrl ||
-        makeStudentAvatar(
-          (form.studentName || 'ST')
-            .split(' ')
-            .map((w) => w[0])
-            .join('')
-            .slice(0, 2)
-            .toUpperCase(),
-          '#4338CA'
-        ),
+        makeStudentAvatar(getInitials(form.studentName, 'ST'), '#4338CA'),
     },
     school
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setFormErrors({});
 
-    if (!form.studentName.trim() || !form.fatherName.trim() || !form.rollNumber.trim() || !form.admissionNumber.trim()) {
+    const parsed = studentFormSchema.safeParse(form);
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<keyof StudentFormValues, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof StudentFormValues | undefined;
+        if (key && !nextErrors[key]) nextErrors[key] = issue.message;
+      }
+      setFormErrors(nextErrors);
       setSubmitError('Please fill Student Name, Father’s Name, Roll Number, and Admission Number.');
       return;
     }
 
-    const res = submitNewStudent({
+    const v = parsed.data;
+    const res = await submitNewStudent({
       schoolId: school.id,
-      studentName: form.studentName.trim(),
-      fatherName: form.fatherName.trim(),
-      motherName: form.motherName.trim() || undefined,
-      className: form.className,
-      section: form.section,
-      rollNumber: form.rollNumber.trim(),
-      admissionNumber: form.admissionNumber.trim(),
-      dob: form.dob,
-      bloodGroup: form.bloodGroup,
-      address: form.address.trim() || undefined,
-      mobile: form.mobile.trim() || undefined,
+      studentName: v.studentName,
+      fatherName: v.fatherName,
+      motherName: v.motherName || undefined,
+      className: v.className,
+      section: v.section,
+      rollNumber: v.rollNumber,
+      admissionNumber: v.admissionNumber,
+      dob: v.dob,
+      bloodGroup: v.bloodGroup,
+      address: v.address || undefined,
+      mobile: v.mobile || undefined,
       academicSession: school.academicSession,
       photoUrl: liveCardData.photoUrl || '',
       submittedBy: 'School Portal',
@@ -229,7 +247,7 @@ export default function SchoolDataEntryPortalPage() {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="info" className="bg-brand-600/20 text-brand-100 border-brand-500/30">
-              Token: {school.formToken}
+              Form Code: {school.formToken}
             </Badge>
             <Link
               href={`/school-panel/${school.id}`}
@@ -287,129 +305,13 @@ export default function SchoolDataEntryPortalPage() {
                 <Badge variant="violet">Template: {template.name}</Badge>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <FieldLabel required>Student Full Name</FieldLabel>
-                  <input
-                    required
-                    value={form.studentName}
-                    onChange={(e) => setForm({ ...form, studentName: e.target.value })}
-                    className={inputClass}
-                    placeholder="e.g., Aarav Mishra"
-                  />
-                </div>
-                <div>
-                  <FieldLabel required>Father&apos;s Name</FieldLabel>
-                  <input
-                    required
-                    value={form.fatherName}
-                    onChange={(e) => setForm({ ...form, fatherName: e.target.value })}
-                    className={inputClass}
-                    placeholder="e.g., Rajesh Mishra"
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Mother&apos;s Name (optional)</FieldLabel>
-                  <input
-                    value={form.motherName}
-                    onChange={(e) => setForm({ ...form, motherName: e.target.value })}
-                    className={inputClass}
-                    placeholder="e.g., Sunita Mishra"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <FieldLabel required>Class</FieldLabel>
-                    <input
-                      required
-                      value={form.className}
-                      onChange={(e) => setForm({ ...form, className: e.target.value })}
-                      className={inputClass}
-                      placeholder="Class 8"
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel required>Section</FieldLabel>
-                    <input
-                      required
-                      value={form.section}
-                      onChange={(e) => setForm({ ...form, section: e.target.value })}
-                      className={inputClass}
-                      placeholder="A"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <FieldLabel required>Roll Number</FieldLabel>
-                  <input
-                    required
-                    value={form.rollNumber}
-                    onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                    className={inputClass}
-                    placeholder="24"
-                  />
-                </div>
-                <div>
-                  <FieldLabel required>Admission Number</FieldLabel>
-                  <input
-                    required
-                    value={form.admissionNumber}
-                    onChange={(e) => setForm({ ...form, admissionNumber: e.target.value })}
-                    className={inputClass}
-                    placeholder="CMA-26-0999"
-                  />
-                </div>
-                <div>
-                  <FieldLabel required>Date of Birth</FieldLabel>
-                  <input
-                    type="date"
-                    required
-                    value={form.dob}
-                    onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Blood Group (optional)</FieldLabel>
-                  <select
-                    value={form.bloodGroup}
-                    onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
-                    className={inputClass}
-                  >
-                    {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <FieldLabel>Emergency Mobile (optional)</FieldLabel>
-                  <input
-                    value={form.mobile}
-                    onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                    className={inputClass}
-                    placeholder="+91 98390 11223"
-                  />
-                </div>
-                <div>
-                  <FieldLabel>Address (optional)</FieldLabel>
-                  <input
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    className={inputClass}
-                    placeholder="Gomti Nagar, Lucknow"
-                  />
-                </div>
-                <div>
-                  <FieldLabel>School Name (Locked)</FieldLabel>
-                  <input value={school.name} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
-                </div>
-                <div>
-                  <FieldLabel>Academic Session</FieldLabel>
-                  <input value={school.academicSession} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
-                </div>
-              </div>
+              <StudentFormFields
+                values={form}
+                onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+                errors={formErrors}
+                lockedSchoolInfo={{ name: school.name, academicSession: school.academicSession }}
+                gridClassName="grid gap-4 sm:grid-cols-2"
+              />
 
               {/* Photo Upload & Live Camera Section */}
               <div className="pt-4 border-t border-slate-100">

@@ -13,7 +13,7 @@ const PLANS = [
     items: [
       'Up to 10 active schools',
       '1 Admin + 2 Sub-admin operators',
-      'SVG CR80 Designer & Template Library',
+      'CR80 Card Designer & Template Library',
       'A4 10-Card Print Center (Front + Back)',
       'Unique school data-entry links',
       'Free student edits & reprints',
@@ -27,7 +27,7 @@ const PLANS = [
     featured: true,
     items: [
       'Unlimited schools & academic sessions',
-      'Up to 10 Sub-admin operators with RBAC',
+      'Up to 10 Sub-admin operators with access controls',
       'Bulk CSV import & export',
       'WhatsApp share & notification workflows',
       'Advanced printer duplex calibration',
@@ -43,8 +43,8 @@ const PLANS = [
     items: [
       'Full Owner Panel & multi-admin hierarchy',
       'Custom domain & white-label branding',
-      'Dedicated PostgreSQL database & SLA',
-      'Custom WhatsApp Business API integration',
+      'Dedicated cloud database & priority SLA',
+      'Custom WhatsApp Business integration',
       'Automated Razorpay / UPI settlement',
       'Dedicated account engineer',
     ],

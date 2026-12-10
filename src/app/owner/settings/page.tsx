@@ -2,12 +2,14 @@
 
 import React, { useState } from 'react';
 import { Save, Shield } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Button, Card, FieldLabel, PageHeader, inputClass } from '@/components/ui/Primitives';
 
 export default function OwnerSettingsPage() {
-  const { settings, auditLogs, updateSettings } = useMockStore();
+  const settings = useSystemStore((s) => s.settings);
+  const auditLogs = useSystemStore((s) => s.auditLogs);
+  const updateSettings = useSystemStore((s) => s.updateSettings);
   const { toast } = useToast();
   const [form, setForm] = useState(settings);
 
@@ -23,8 +25,8 @@ export default function OwnerSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Platform Settings & Audit Logs"
-        description="Configure global CARDEXA branding, ₹2 wallet charging fee, registration controls, and security audit trail."
+        title="Platform Settings & Activity History"
+        description="Configure global CARDEXA branding, ₹2 per-student wallet fee, registration controls, and activity history."
       />
 
       <form onSubmit={handleSave} className="grid gap-6 lg:grid-cols-12">
@@ -127,21 +129,21 @@ export default function OwnerSettingsPage() {
         <Card className="lg:col-span-5 p-6 space-y-4">
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-brand-600" />
-            <h2 className="text-sm font-bold text-slate-900">Security & Backend Enforcement</h2>
+            <h2 className="text-sm font-bold text-slate-900">Account Security & Billing Guarantees</h2>
           </div>
           <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed list-disc list-inside">
-            <li>Role-Based Access Control (RBAC) must be enforced on every Express.js route middleware.</li>
-            <li>Student ₹2 wallet deductions must execute inside a PostgreSQL ACID transaction with a unique <code className="font-mono text-brand-700">idempotency_key</code>.</li>
-            <li>Admin tenant scoping (<code className="font-mono text-brand-700">admin_id</code>) prevents cross-press data access.</li>
-            <li>Passwords must use bcrypt/Argon2 hashing with HttpOnly secure session cookies or short-lived JWTs.</li>
+            <li>Strict workspace isolation ensures each printing press can only view and manage its own schools, students, and print batches.</li>
+            <li>The ₹2 fee is charged strictly once per unique new student submission — edits, photo updates, and reprints always cost ₹0.</li>
+            <li>Staff access controls let printing press admins grant or restrict Designer, Print Center, and Approval permissions per operator.</li>
+            <li>Every wallet credit, deduction, and student edit is recorded in the platform activity history for full accountability.</li>
           </ul>
         </Card>
       </form>
 
-      {/* Audit Logs */}
+      {/* Activity History */}
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-bold text-slate-900">Platform Audit Logs</h2>
+          <h2 className="text-sm font-bold text-slate-900">Platform Activity History</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

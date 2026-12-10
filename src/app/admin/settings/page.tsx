@@ -1,25 +1,50 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Save, KeyRound } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { useToast } from '@/components/ui/ToastProvider';
-import { Button, Card, FieldLabel, PageHeader, inputClass } from '@/components/ui/Primitives';
+import { Button, Card, EmptyState, FieldLabel, PageHeader, inputClass } from '@/components/ui/Primitives';
 
 export default function AdminSettingsPage() {
-  const { admins, templates, updateAdmin } = useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const updateAdmin = useWalletStore((s) => s.updateAdmin);
+  const templates = useTemplateStore((s) => s.templates);
   const { toast } = useToast();
-  const activeAdmin = admins.find((a) => a.id === 'adm-1') || admins[0];
+  const activeAdmin = admins.find((a) => a.id === activeAdminId);
 
   const [profile, setProfile] = useState({
-    name: activeAdmin.name,
-    pressName: activeAdmin.pressName,
-    email: activeAdmin.email,
-    mobile: activeAdmin.mobile,
+    name: activeAdmin?.name || '',
+    pressName: activeAdmin?.pressName || '',
+    email: activeAdmin?.email || '',
+    mobile: activeAdmin?.mobile || '',
     defaultTemplateId: templates[0]?.id || '',
     defaultPrintMode: 'front_and_back',
     whatsappAlerts: true,
   });
+
+  useEffect(() => {
+    if (!activeAdmin) return;
+    setProfile((prev) => ({
+      ...prev,
+      name: activeAdmin.name,
+      pressName: activeAdmin.pressName,
+      email: activeAdmin.email,
+      mobile: activeAdmin.mobile,
+    }));
+  }, [activeAdmin]);
+
+  if (!activeAdmin) {
+    return (
+      <EmptyState
+        title="Admin Account Not Found"
+        description="Your active printing press profile could not be loaded. Please sign in again."
+      />
+    );
+  }
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,8 +162,8 @@ export default function AdminSettingsPage() {
           <Button
             variant="outline"
             onClick={() =>
-              toast('Password Change (Demo)', {
-                description: 'Connect /api/v1/auth/reset-password on the backend to persist.',
+              toast('Password Update', {
+                description: 'Password updates are saved once connected to your press account server.',
                 variant: 'info',
               })
             }

@@ -11,13 +11,16 @@ import {
   Info,
 } from 'lucide-react';
 import { RechargeRequest } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSystemStore } from '@/stores/useSystemStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
   Card,
+  EmptyState,
   FieldLabel,
   Modal,
   PageHeader,
@@ -35,32 +38,50 @@ const METHODS: RechargeRequest['method'][] = [
 ];
 
 export default function AdminWalletPage() {
-  const { admins, transactions, rechargeRequests, createRechargeRequest, settings } = useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const transactions = useWalletStore((s) => s.transactions);
+  const rechargeRequests = useWalletStore((s) => s.rechargeRequests);
+  const createRechargeRequest = useWalletStore((s) => s.createRechargeRequest);
+  const settings = useSystemStore((s) => s.settings);
   const { toast } = useToast();
 
-  const activeAdmin = admins.find((a) => a.id === 'adm-1') || admins[0];
-  const myTransactions = transactions.filter((t) => t.adminId === activeAdmin.id);
-  const myRecharges = rechargeRequests.filter((r) => r.adminId === activeAdmin.id);
+  const activeAdmin = admins.find((a) => a.id === activeAdminId);
+  const myTransactions = activeAdmin
+    ? transactions.filter((t) => t.adminId === activeAdmin.id)
+    : [];
+  const myRecharges = activeAdmin
+    ? rechargeRequests.filter((r) => r.adminId === activeAdmin.id)
+    : [];
 
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [amount, setAmount] = useState(2000);
   const [method, setMethod] = useState<RechargeRequest['method']>('UPI');
   const [refId, setRefId] = useState('');
 
-  const handleRechargeSubmit = (e: React.FormEvent) => {
+  if (!activeAdmin) {
+    return (
+      <EmptyState
+        title="Admin Account Not Found"
+        description="Your wallet account could not be loaded. Please sign in again."
+      />
+    );
+  }
+
+  const handleRechargeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (amount < 100) {
       toast('Minimum Recharge is ₹100', { variant: 'warning' });
       return;
     }
-    const req = createRechargeRequest({
+    const req = await createRechargeRequest({
       adminId: activeAdmin.id,
       amount: Number(amount),
       method,
-      referenceId: refId.trim() || `DEMO-${Date.now().toString().slice(-6)}`,
+      referenceId: refId.trim() || `REF-${Date.now().toString().slice(-6)}`,
     });
-    toast('Demo Recharge Request Submitted', {
-      description: `${req.id} (${formatINR(req.amount)} via ${method}) is now Pending Owner approval.`,
+    toast('Wallet Recharge Request Submitted', {
+      description: `${req.id} (${formatINR(req.amount)} via ${method}) is now pending Owner approval.`,
       variant: 'info',
     });
     setRechargeOpen(false);
@@ -168,7 +189,7 @@ export default function AdminWalletPage() {
       <Card className="overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">Recharge Requests</h2>
-          <Badge variant="warning">Simulated Demo Payments</Badge>
+          <Badge variant="warning">Manual & UPI Top-Ups</Badge>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -202,15 +223,15 @@ export default function AdminWalletPage() {
       <Modal
         open={rechargeOpen}
         onClose={() => setRechargeOpen(false)}
-        title="Request Wallet Recharge (Demo)"
-        description="Submit a simulated top-up request. Real payment gateway verification activates after backend integration."
+        title="Request Wallet Recharge"
+        description="Submit a wallet top-up request for Owner review and credit approval."
       >
         <form onSubmit={handleRechargeSubmit} className="space-y-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              <strong>Demo Mode:</strong> No real money is charged. Submitting creates a Pending
-              request that the Owner can approve in <strong>Owner → Payments</strong>.
+              <strong>Top-Up Review:</strong> Submitting creates a Pending request that the Owner
+              can verify and approve in <strong>Owner → Payments</strong>.
             </span>
           </div>
 
@@ -262,18 +283,18 @@ export default function AdminWalletPage() {
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">
             <p className="font-semibold text-slate-800 mb-1">Payment Instructions ({method})</p>
             <p>
-              UPI ID: <span className="font-mono font-semibold">cardexa.demo@icici</span> • Account:
-              CARDEXA Identity Technologies (Demo Placeholder)
+              UPI ID: <span className="font-mono font-semibold">cardexa.press@icici</span> • Account:
+              CARDEXA Printing Solutions
             </p>
           </div>
 
           <div>
-            <FieldLabel>Transaction / UTR Reference (Demo)</FieldLabel>
+            <FieldLabel>Transaction / UTR Reference</FieldLabel>
             <input
               value={refId}
               onChange={(e) => setRefId(e.target.value)}
               className={inputClass}
-              placeholder="e.g., UPI-DEMO-123456"
+              placeholder="e.g., UPI-REF-123456"
             />
           </div>
 
@@ -282,7 +303,7 @@ export default function AdminWalletPage() {
               Cancel
             </Button>
             <Button type="submit" variant="primary">
-              Submit Demo Recharge Request
+              Submit Recharge Request
             </Button>
           </div>
         </form>

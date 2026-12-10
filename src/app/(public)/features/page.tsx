@@ -17,14 +17,14 @@ import {
 } from 'lucide-react';
 
 const MODULES = [
-  { icon: LayoutDashboard, title: 'Owner Analytics Panel', desc: 'Track total admins, active schools, students, orders, wallet balances, platform revenue, and audit logs.' },
-  { icon: Building2, title: 'School Management', desc: 'Manage school profiles, logos, academic sessions, assigned templates, and unique data-entry tokens.' },
+  { icon: LayoutDashboard, title: 'Owner Analytics Panel', desc: 'Track total admins, active schools, students, orders, wallet balances, platform revenue, and activity history.' },
+  { icon: Building2, title: 'School Management', desc: 'Manage school profiles, logos, academic sessions, assigned templates, and unique school form links.' },
   { icon: Smartphone, title: 'School Data Entry Portal', desc: 'Device upload + live camera photo capture with crop/reposition and a Live ID Card Preview above the Submit button.' },
   { icon: GraduationCap, title: 'Student Management', desc: 'Search, filter, sort, paginate, bulk approve/reject/print, CSV import/export, and free editing with edit history.' },
-  { icon: Palette, title: 'SVG ID Card Designer', desc: 'CR80 horizontal & vertical vector editor with layers, drag-and-drop, dynamic fields, QR codes, barcodes, and undo/redo.' },
+  { icon: Palette, title: 'ID Card Design Studio', desc: 'CR80 horizontal & vertical vector editor with layers, drag-and-drop, auto-fill fields, QR codes, barcodes, and undo/redo.' },
   { icon: Layers, title: 'Template Library', desc: 'Reusable designs across School, College, Coaching, Staff, Teacher, and Visitor ID card categories.' },
   { icon: Printer, title: 'CR80 A4 Print Center', desc: '10 cards per A4 sheet (2×5), Front Only / Back Only / Front+Back, duplex modes, cut guides, and calibration.' },
-  { icon: Wallet, title: '₹2 Wallet Ledger', desc: 'Idempotent ₹2 charge per new student submission; edits, photo updates, and reprints remain free.' },
+  { icon: Wallet, title: '₹2 Wallet Ledger', desc: 'Strict once-per-student ₹2 charge per new student submission; edits, photo updates, and reprints remain free.' },
   { icon: ClipboardList, title: 'Order Management', desc: 'Track printing jobs from Draft and Pending Approval through Ready to Print, Printing, and Completed.' },
   { icon: UserCog, title: 'Sub-Admin Permissions', desc: 'Granular module-level View/Add/Edit/Delete permission matrix with individual switches.' },
   { icon: BarChart3, title: 'Reports & Analytics', desc: 'Filterable breakdowns by date, school, and admin with CSV export and printable report views.' },
@@ -65,7 +65,7 @@ export default function FeaturesPage() {
           href="/admin/designer"
           className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white hover:bg-brand-700 transition"
         >
-          Open Interactive SVG Designer
+          Open ID Card Design Studio
         </Link>
       </div>
     </div>

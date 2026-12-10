@@ -15,7 +15,11 @@ import {
   CheckCircle2,
   XCircle,
 } from 'lucide-react';
-import { useMockStore } from '@/services/api/mockStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useStudentStore } from '@/stores/useStudentStore';
+import { useOrderStore } from '@/stores/useOrderStore';
+import { useSystemStore } from '@/stores/useSystemStore';
 import { MONTHLY_ANALYTICS } from '@/services/api/mockData';
 import { formatINR } from '@/lib/utils';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -30,15 +34,13 @@ import {
 } from '@/components/ui/Primitives';
 
 export default function OwnerDashboardPage() {
-  const {
-    admins,
-    schools,
-    students,
-    orders,
-    rechargeRequests,
-    auditLogs,
-    processRechargeRequest,
-  } = useMockStore();
+  const admins = useWalletStore((s) => s.admins);
+  const rechargeRequests = useWalletStore((s) => s.rechargeRequests);
+  const processRechargeRequest = useWalletStore((s) => s.processRechargeRequest);
+  const schools = useSchoolStore((s) => s.schools);
+  const students = useStudentStore((s) => s.students);
+  const orders = useOrderStore((s) => s.orders);
+  const auditLogs = useSystemStore((s) => s.auditLogs);
   const { toast } = useToast();
 
   const activeAdmins = admins.filter((a) => a.status === 'Active').length;
@@ -161,7 +163,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-bold text-slate-900">Pending Recharge Requests</h2>
-              <p className="text-xs text-slate-500">Demo payment approvals queue</p>
+              <p className="text-xs text-slate-500">Pending top-up approvals queue</p>
             </div>
             <Link href="/owner/payments" className="text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
               View All <ArrowRight className="h-3.5 w-3.5" />
@@ -181,7 +183,7 @@ export default function OwnerDashboardPage() {
                       {req.adminName} — <span className="text-brand-700">{formatINR(req.amount)}</span>
                     </p>
                     <p className="text-xs text-slate-500">
-                      {req.method} • Ref: {req.referenceId} • Demo
+                      {req.method} • Ref: {req.referenceId}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -271,7 +273,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-900">Recent System Activity</h2>
             <Link href="/owner/settings" className="text-xs font-semibold text-brand-600">
-              Audit Logs
+              Activity History
             </Link>
           </div>
           <div className="space-y-2.5">

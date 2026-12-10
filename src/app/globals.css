@@ -12,6 +12,66 @@
   }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.animate-fadeUp {
+  animation: fadeUp 0.25s ease-out both;
+}
+
+@keyframes cardFlipFromRight {
+  from {
+    opacity: 0.7;
+    transform: rotateY(90deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes cardFlipFromLeft {
+  from {
+    opacity: 0.7;
+    transform: rotateY(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg);
+  }
+}
+
+.animate-card-flip-front {
+  animation: cardFlipFromRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-flip-back {
+  animation: cardFlipFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -44,3 +44,8 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+all_code.txt
+
+# server logs
+/logs/
+

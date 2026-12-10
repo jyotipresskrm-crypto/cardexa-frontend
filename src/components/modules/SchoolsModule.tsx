@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import {
   Plus,
   Search,
@@ -16,7 +15,10 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import { School, SchoolPanelAccess } from '@/types';
-import { useMockStore } from '@/services/api/mockStore';
+import { useSchoolStore } from '@/stores/useSchoolStore';
+import { useTemplateStore } from '@/stores/useTemplateStore';
+import { useWalletStore } from '@/stores/useWalletStore';
+import { useActiveAdminId } from '@/services/auth/useActiveTenant';
 import { DEFAULT_SCHOOL_PANEL_ACCESS } from '@/services/api/mockData';
 import { useToast } from '@/components/ui/ToastProvider';
 import { SVGCardRenderer, buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
@@ -31,7 +33,8 @@ import {
   inputClass,
   statusBadgeVariant,
 } from '@/components/ui/Primitives';
-import { buildWhatsAppLink } from '@/lib/utils';
+import { buildWhatsAppLink, generateSecureCode, getInitials } from '@/lib/utils';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 
 const PANEL_ACCESS_OPTIONS: { key: keyof SchoolPanelAccess; label: string }[] = [
   { key: 'enabled', label: 'Enable Dedicated School Panel' },
@@ -55,8 +58,14 @@ export function SchoolsModule({
   canAdd?: boolean;
   canEdit?: boolean;
 }) {
-  const { schools, templates, createSchool, updateSchool } = useMockStore();
+  const activeAdminId = useActiveAdminId();
+  const admins = useWalletStore((s) => s.admins);
+  const schools = useSchoolStore((s) => s.schools);
+  const createSchool = useSchoolStore((s) => s.createSchool);
+  const updateSchool = useSchoolStore((s) => s.updateSchool);
+  const templates = useTemplateStore((s) => s.templates);
   const { toast } = useToast();
+  const copyToClipboard = useCopyToClipboard();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -97,7 +106,7 @@ export function SchoolsModule({
     setEditing(null);
     setForm({
       name: '',
-      code: `SCH-${Math.floor(100 + Math.random() * 899)}`,
+      code: `SCH-${generateSecureCode(4)}`,
       address: '',
       principalName: '',
       contactNumber: '',
@@ -127,24 +136,28 @@ export function SchoolsModule({
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
     if (editing) {
-      updateSchool(editing.id, { ...form });
+      await updateSchool(editing.id, { ...form });
       toast('School Profile & Template Updated', {
         description: `${form.name} now uses the selected ID template and updated School Panel permissions.`,
         variant: 'success',
       });
     } else {
-      const initials = form.name
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
-      const created = createSchool({
-        adminId: adminScopeId || 'adm-1',
+      const initials = getInitials(form.name, 'SC');
+      const resolvedAdminId =
+        adminScopeId || activeAdminId || (basePath === '/owner' ? admins[0]?.id : undefined);
+      if (!resolvedAdminId) {
+        toast('Admin Required', {
+          description: 'No active printing press admin found to assign this school.',
+          variant: 'error',
+        });
+        return;
+      }
+      const created = await createSchool({
+        adminId: resolvedAdminId,
         name: form.name.trim(),
         code: form.code.trim(),
         logoText: initials || 'SC',
@@ -169,10 +182,7 @@ export function SchoolsModule({
   const copyPortalLink = (sch: School) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cardexa.com';
     const url = `${origin}/school/form/${sch.formToken}`;
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(url).catch(() => {});
-    }
-    toast('School Form Link Copied', { description: url, variant: 'info' });
+    copyToClipboard(url, 'School Form Link Copied');
   };
 
   const shareWhatsApp = (sch: School) => {
@@ -238,11 +248,10 @@ export function SchoolsModule({
           {filtered.map((sch, idx) => {
             const tpl = templates.find((t) => t.id === sch.assignedTemplateId);
             return (
-              <motion.div
+              <div
                 key={sch.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.04 }}
+                className="animate-fadeUp"
+                style={{ animationDelay: `${Math.min(idx, 12) * 40}ms` }}
               >
                 <Card className="p-5 flex flex-col justify-between gap-4 hover:shadow-card-hover transition-shadow h-full">
                   <div>
@@ -337,7 +346,7 @@ export function SchoolsModule({
                     </div>
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             );
           })}
         </div>
