@@ -1,0 +1,51 @@
+/**
+ * REST API Endpoint Contract for CARDEXA Backend (Node.js / Express / PostgreSQL)
+ */
+export const API_ENDPOINTS = {
+  auth: {
+    login: '/auth/login',
+    register: '/auth/register',
+    logout: '/auth/logout',
+    me: '/auth/me',
+    forgotPassword: '/auth/forgot-password',
+    resetPassword: '/auth/reset-password',
+    verifyEmail: '/auth/verify-email',
+  },
+  owner: {
+    overview: '/owner/overview',
+    admins: '/owner/admins',
+    adminById: (id: string) => `/owner/admins/${id}`,
+    adjustWallet: (adminId: string) => `/owner/admins/${adminId}/wallet`,
+    rechargeRequests: '/owner/payments/recharges',
+    approveRecharge: (id: string) => `/owner/payments/recharges/${id}/approve`,
+    rejectRecharge: (id: string) => `/owner/payments/recharges/${id}/reject`,
+    auditLogs: '/owner/audit-logs',
+    settings: '/owner/settings',
+  },
+  admin: {
+    dashboard: '/admin/dashboard',
+    schools: '/admin/schools',
+    schoolById: (id: string) => `/admin/schools/${id}`,
+    regenerateSchoolToken: (id: string) => `/admin/schools/${id}/token`,
+    students: '/admin/students',
+    studentById: (id: string) => `/admin/students/${id}`,
+    bulkStudents: '/admin/students/bulk',
+    importStudents: '/admin/students/import',
+    templates: '/admin/templates',
+    templateById: (id: string) => `/admin/templates/${id}`,
+    orders: '/admin/orders',
+    orderById: (id: string) => `/admin/orders/${id}`,
+    wallet: '/admin/wallet',
+    walletTransactions: '/admin/wallet/transactions',
+    requestRecharge: '/admin/wallet/recharge',
+    subAdmins: '/admin/sub-admins',
+    subAdminPermissions: (id: string) => `/admin/sub-admins/${id}/permissions`,
+    reports: '/admin/reports',
+    notifications: '/admin/notifications',
+    settings: '/admin/settings',
+  },
+  publicPortal: {
+    schoolByToken: (token: string) => `/public/school-forms/${token}`,
+    submitStudent: (token: string) => `/public/school-forms/${token}/submit`,
+  },
+} as const;

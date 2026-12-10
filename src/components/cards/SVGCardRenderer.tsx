@@ -1,0 +1,874 @@
+'use client';
+
+import React from 'react';
+import { CardSideDesign, DesignerElement, IDCardTemplate, School, Student } from '@/types';
+import { CR80 } from '@/constants';
+
+export type ResizeHandleType = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
+
+export interface CardRenderData {
+  studentName?: string;
+  fatherName?: string;
+  className?: string;
+  section?: string;
+  rollNumber?: string;
+  admissionNumber?: string;
+  dob?: string;
+  bloodGroup?: string;
+  schoolName?: string;
+  schoolAddress?: string;
+  mobile?: string;
+  session?: string;
+  photoUrl?: string;
+  schoolLogoText?: string;
+  schoolLogoColor?: string;
+  schoolLogoUrl?: string;
+}
+
+export function buildCardDataFromStudent(
+  student?: Partial<Student>,
+  school?: Partial<School>
+): CardRenderData {
+  return {
+    studentName: student?.studentName || 'Aarav Mishra',
+    fatherName: student?.fatherName || 'Rajesh Mishra',
+    className: student?.className || 'Class 8',
+    section: student?.section || 'A',
+    rollNumber: student?.rollNumber || '01',
+    admissionNumber: student?.admissionNumber || 'CMA-26-0101',
+    dob: student?.dob || '2013-08-14',
+    bloodGroup: student?.bloodGroup || 'B+',
+    schoolName: school?.name || 'City Montessori Academy',
+    schoolAddress: school?.address || 'Sector 4, Gomti Nagar, Lucknow, UP',
+    mobile: student?.mobile || '+91 98390 11223',
+    session: student?.academicSession || school?.academicSession || '2026-27',
+    photoUrl: student?.photoUrl || '',
+    schoolLogoText: school?.logoText || 'CM',
+    schoolLogoColor: school?.logoColor || '#4338CA',
+    schoolLogoUrl: school?.logoUrl,
+  };
+}
+
+export function resolveDynamicText(text: string | undefined, data: CardRenderData): string {
+  if (!text) return '';
+  return text
+    .replace(/\{\{student_name\}\}/g, data.studentName || '')
+    .replace(/\{\{father_name\}\}/g, data.fatherName || '')
+    .replace(/\{\{class\}\}/g, data.className || '')
+    .replace(/\{\{section\}\}/g, data.section || '')
+    .replace(/\{\{roll_number\}\}/g, data.rollNumber || '')
+    .replace(/\{\{admission_number\}\}/g, data.admissionNumber || '')
+    .replace(/\{\{dob\}\}/g, data.dob || '')
+    .replace(/\{\{blood_group\}\}/g, data.bloodGroup || '')
+    .replace(/\{\{school_name\}\}/g, data.schoolName || '')
+    .replace(/\{\{school_address\}\}/g, data.schoolAddress || '')
+    .replace(/\{\{mobile\}\}/g, data.mobile || '')
+    .replace(/\{\{session\}\}/g, data.session || '');
+}
+
+function getStarPoints(x: number, y: number, w: number, h: number): string {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const rxOuter = w / 2;
+  const ryOuter = h / 2;
+  const rxInner = w * 0.21;
+  const ryInner = h * 0.21;
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (Math.PI / 5) * i - Math.PI / 2;
+    const rx = i % 2 === 0 ? rxOuter : rxInner;
+    const ry = i % 2 === 0 ? ryOuter : ryInner;
+    pts.push(`${(cx + Math.cos(angle) * rx).toFixed(2)},${(cy + Math.sin(angle) * ry).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+function VectorQR({ x, y, width, height, seed }: { x: number; y: number; width: number; height: number; seed: string }) {
+  const cells = 9;
+  const cellW = width / cells;
+  const cellH = height / cells;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+
+  const rects: React.ReactNode[] = [];
+  for (let r = 0; r < cells; r++) {
+    for (let c = 0; c < cells; c++) {
+      const inCorner =
+        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
+      const isBorder =
+        inCorner &&
+        (r === 0 || r === 2 || r === cells - 1 || r === cells - 3 || c === 0 || c === 2 || c === cells - 1 || c === cells - 3);
+      const isCenter =
+        (r === 1 && c === 1) ||
+        (r === 1 && c === cells - 2) ||
+        (r === cells - 2 && c === 1);
+      const bit = ((hash >> ((r * cells + c) % 24)) & 1) === 1;
+      const filled = isBorder || isCenter || (!inCorner && (bit || (r + c) % 3 === 0));
+      if (filled) {
+        rects.push(
+          <rect
+            key={`${r}-${c}`}
+            x={x + c * cellW}
+            y={y + r * cellH}
+            width={cellW * 0.96}
+            height={cellH * 0.96}
+            fill="#0F172A"
+          />
+        );
+      }
+    }
+  }
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={height} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth={0.25} rx={0.6} />
+      {rects}
+    </g>
+  );
+}
+
+function VectorBarcode({ x, y, width, height, code }: { x: number; y: number; width: number; height: number; code: string }) {
+  const bars = 34;
+  const barW = width / bars;
+  const elements: React.ReactNode[] = [];
+  for (let i = 0; i < bars; i++) {
+    const charCode = code.charCodeAt(i % Math.max(code.length, 1)) || 65;
+    const active = i % 2 === 0 || (charCode + i) % 3 === 0;
+    if (active) {
+      elements.push(
+        <rect
+          key={i}
+          x={x + i * barW}
+          y={y}
+          width={barW * (i % 4 === 0 ? 0.82 : 0.55)}
+          height={height * 0.78}
+          fill="#0F172A"
+        />
+      );
+    }
+  }
+  return (
+    <g>
+      {elements}
+      <text
+        x={x + width / 2}
+        y={y + height * 0.97}
+        textAnchor="middle"
+        fontSize={2.1}
+        fontFamily="monospace"
+        fill="#334155"
+      >
+        {code}
+      </text>
+    </g>
+  );
+}
+
+/** Renders a single watermark stamp (either uploaded logo image or crisp school crest emblem) */
+function WatermarkStamp({
+  cx,
+  cy,
+  size,
+  rotation,
+  logoUrl,
+  logoText,
+  logoColor,
+  schoolName,
+}: {
+  cx: number;
+  cy: number;
+  size: number;
+  rotation: number;
+  logoUrl?: string;
+  logoText: string;
+  logoColor: string;
+  schoolName: string;
+}) {
+  return (
+    <g transform={`rotate(${rotation} ${cx} ${cy})`}>
+      {logoUrl ? (
+        <image
+          href={logoUrl}
+          x={cx - size / 2}
+          y={cy - size / 2}
+          width={size}
+          height={size}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ) : (
+        <g>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={size * 0.48}
+            fill="none"
+            stroke={logoColor}
+            strokeWidth={size * 0.04}
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={size * 0.4}
+            fill="none"
+            stroke={logoColor}
+            strokeWidth={size * 0.018}
+            strokeDasharray="1.2 0.8"
+          />
+          <text
+            x={cx}
+            y={cy + size * 0.12}
+            textAnchor="middle"
+            fontSize={size * 0.34}
+            fontWeight={800}
+            fontFamily="Inter, Arial, sans-serif"
+            fill={logoColor}
+          >
+            {logoText}
+          </text>
+          <text
+            x={cx}
+            y={cy + size * 0.62}
+            textAnchor="middle"
+            fontSize={Math.max(1.8, size * 0.085)}
+            fontWeight={700}
+            letterSpacing="0.3"
+            fontFamily="Inter, Arial, sans-serif"
+            fill={logoColor}
+          >
+            {schoolName.toUpperCase().slice(0, 26)}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+}
+
+export function SVGCardRenderer({
+  template,
+  side = 'front',
+  data,
+  showRawPlaceholders = false,
+  selectedElementId,
+  onSelectElement,
+  onElementPointerDown,
+  onResizePointerDown,
+  snapGuides,
+  showGrid = false,
+  className,
+  style,
+}: {
+  template: IDCardTemplate;
+  side?: 'front' | 'back';
+  data?: CardRenderData;
+  showRawPlaceholders?: boolean;
+  selectedElementId?: string | null;
+  onSelectElement?: (id: string | null) => void;
+  onElementPointerDown?: (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => void;
+  onResizePointerDown?: (
+    e: React.PointerEvent<SVGElement>,
+    el: DesignerElement,
+    handle: ResizeHandleType
+  ) => void;
+  snapGuides?: { x?: number | null; y?: number | null };
+  showGrid?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const isVertical = template.orientation === 'vertical';
+  const cardW = isVertical ? CR80.VERTICAL_WIDTH_MM : CR80.HORIZONTAL_WIDTH_MM;
+  const cardH = isVertical ? CR80.VERTICAL_HEIGHT_MM : CR80.HORIZONTAL_HEIGHT_MM;
+  const sideDesign: CardSideDesign = side === 'front' ? template.front : template.back;
+  const resolvedData = data || buildCardDataFromStudent();
+  const clipUid = `clip-${template.id}-${side}-${(resolvedData.admissionNumber || 'sample').replace(/[^a-zA-Z0-9]/g, '')}`;
+  const gradId = `bg-grad-${template.id}-${side}`;
+
+  const wm = sideDesign.watermark;
+  const wmLogoUrl = wm?.customLogoUrl || resolvedData.schoolLogoUrl;
+  const grad = sideDesign.backgroundGradient;
+
+  const selectedEl = selectedElementId
+    ? sideDesign.elements.find((e) => e.id === selectedElementId && e.visible)
+    : undefined;
+
+  const renderElement = (el: DesignerElement) => {
+    if (!el.visible) return null;
+    const transform = el.rotation
+      ? `rotate(${el.rotation} ${el.x + el.width / 2} ${el.y + el.height / 2})`
+      : undefined;
+
+    let content: React.ReactNode = null;
+
+    if (el.type === 'rect') {
+      content = (
+        <rect
+          x={el.x}
+          y={el.y}
+          width={el.width}
+          height={el.height}
+          rx={el.borderRadius || 0}
+          fill={el.fill || '#4338CA'}
+          stroke={el.stroke || 'none'}
+          strokeWidth={el.strokeWidth || 0}
+          opacity={el.opacity ?? 1}
+        />
+      );
+    } else if (el.type === 'circle') {
+      content = (
+        <ellipse
+          cx={el.x + el.width / 2}
+          cy={el.y + el.height / 2}
+          rx={Math.max(0.5, el.width / 2)}
+          ry={Math.max(0.5, el.height / 2)}
+          fill={el.fill || '#7C3AED'}
+          stroke={el.stroke || 'none'}
+          strokeWidth={el.strokeWidth || 0}
+          opacity={el.opacity ?? 1}
+        />
+      );
+    } else if (el.type === 'triangle') {
+      const pts = `${el.x + el.width / 2},${el.y} ${el.x + el.width},${el.y + el.height} ${el.x},${el.y + el.height}`;
+      content = (
+        <polygon
+          points={pts}
+          fill={el.fill || '#6366F1'}
+          stroke={el.stroke || 'none'}
+          strokeWidth={el.strokeWidth || 0}
+          opacity={el.opacity ?? 1}
+        />
+      );
+    } else if (el.type === 'star') {
+      content = (
+        <polygon
+          points={getStarPoints(el.x, el.y, el.width, el.height)}
+          fill={el.fill || '#F59E0B'}
+          stroke={el.stroke || 'none'}
+          strokeWidth={el.strokeWidth || 0}
+          opacity={el.opacity ?? 1}
+        />
+      );
+    } else if (el.type === 'line') {
+      content = (
+        <g>
+          {/* Invisible thicker hit area so lines are easy to click & drag */}
+          <rect x={el.x} y={el.y - 1} width={el.width} height={Math.max(el.height, 2.5)} fill="transparent" />
+          <line
+            x1={el.x}
+            y1={el.y + el.height / 2}
+            x2={el.x + el.width}
+            y2={el.y + el.height / 2}
+            stroke={el.stroke || el.fill || '#CBD5E1'}
+            strokeWidth={el.strokeWidth || 0.6}
+            opacity={el.opacity ?? 1}
+          />
+        </g>
+      );
+    } else if (el.type === 'svg' || el.type === 'image') {
+      const imgClipId = `${clipUid}-img-${el.id}`;
+      content = el.imageUrl ? (
+        <g>
+          {el.borderRadius ? (
+            <defs>
+              <clipPath id={imgClipId}>
+                <rect x={el.x} y={el.y} width={el.width} height={el.height} rx={el.borderRadius} />
+              </clipPath>
+            </defs>
+          ) : null}
+          <image
+            href={el.imageUrl}
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            preserveAspectRatio={el.type === 'image' ? 'xMidYMid slice' : 'xMidYMid meet'}
+            clipPath={el.borderRadius ? `url(#${imgClipId})` : undefined}
+            opacity={el.opacity ?? 1}
+          />
+          {el.strokeWidth && el.strokeWidth > 0 ? (
+            <rect
+              x={el.x}
+              y={el.y}
+              width={el.width}
+              height={el.height}
+              rx={el.borderRadius || 0}
+              fill="none"
+              stroke={el.stroke || '#4338CA'}
+              strokeWidth={el.strokeWidth}
+            />
+          ) : null}
+        </g>
+      ) : (
+        <rect
+          x={el.x}
+          y={el.y}
+          width={el.width}
+          height={el.height}
+          fill="#EEF2FF"
+          stroke="#6366F1"
+          strokeWidth={0.4}
+          strokeDasharray="1 1"
+          rx={1}
+        />
+      );
+    } else if (el.type === 'text') {
+      const displayText = showRawPlaceholders
+        ? el.text || ''
+        : resolveDynamicText(el.text, resolvedData);
+      const anchor =
+        el.align === 'center' ? 'middle' : el.align === 'right' ? 'end' : 'start';
+      const textX =
+        el.align === 'center'
+          ? el.x + el.width / 2
+          : el.align === 'right'
+          ? el.x + el.width
+          : el.x;
+      const weightMap = {
+        normal: 400,
+        medium: 500,
+        semibold: 600,
+        bold: 700,
+      };
+      content = (
+        <g>
+          {/* Transparent hit box so text is super easy to click anywhere inside its bounds */}
+          <rect x={el.x} y={el.y} width={el.width} height={el.height} fill="transparent" />
+          <text
+            x={textX}
+            y={el.y + (el.fontSize || 3.2)}
+            textAnchor={anchor}
+            fontFamily={el.fontFamily || 'Inter, Arial, sans-serif'}
+            fontSize={el.fontSize || 3.2}
+            fontWeight={weightMap[el.fontWeight || 'normal']}
+            fontStyle={el.fontStyle || 'normal'}
+            letterSpacing={el.letterSpacing || 0}
+            fill={el.color || '#0F172A'}
+            opacity={el.opacity ?? 1}
+          >
+            {displayText}
+          </text>
+        </g>
+      );
+    } else if (el.type === 'photo') {
+      const photoClipId = `${clipUid}-${el.id}`;
+      content = (
+        <g>
+          <defs>
+            <clipPath id={photoClipId}>
+              <rect
+                x={el.x}
+                y={el.y}
+                width={el.width}
+                height={el.height}
+                rx={el.borderRadius || 1.5}
+              />
+            </clipPath>
+          </defs>
+          <rect
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            rx={el.borderRadius || 1.5}
+            fill="#E2E8F0"
+          />
+          {resolvedData.photoUrl ? (
+            <image
+              href={resolvedData.photoUrl}
+              x={el.x}
+              y={el.y}
+              width={el.width}
+              height={el.height}
+              preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#${photoClipId})`}
+            />
+          ) : (
+            <text
+              x={el.x + el.width / 2}
+              y={el.y + el.height / 2 + 1}
+              textAnchor="middle"
+              fontSize={2.4}
+              fill="#64748B"
+            >
+              PHOTO
+            </text>
+          )}
+          <rect
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            rx={el.borderRadius || 1.5}
+            fill="none"
+            stroke={el.stroke || '#4338CA'}
+            strokeWidth={el.strokeWidth || 0.45}
+          />
+        </g>
+      );
+    } else if (el.type === 'logo') {
+      content = resolvedData.schoolLogoUrl ? (
+        <image
+          href={resolvedData.schoolLogoUrl}
+          x={el.x}
+          y={el.y}
+          width={el.width}
+          height={el.height}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ) : (
+        <g>
+          <rect
+            x={el.x}
+            y={el.y}
+            width={el.width}
+            height={el.height}
+            rx={el.width * 0.22}
+            fill="#FFFFFF"
+            fillOpacity={0.95}
+          />
+          <text
+            x={el.x + el.width / 2}
+            y={el.y + el.height * 0.67}
+            textAnchor="middle"
+            fontSize={el.height * 0.44}
+            fontWeight={700}
+            fontFamily="Inter, Arial, sans-serif"
+            fill={resolvedData.schoolLogoColor || '#4338CA'}
+          >
+            {resolvedData.schoolLogoText || 'SC'}
+          </text>
+        </g>
+      );
+    } else if (el.type === 'qr') {
+      content = (
+        <VectorQR
+          x={el.x}
+          y={el.y}
+          width={el.width}
+          height={el.height}
+          seed={resolvedData.admissionNumber || 'CARDEXA-QR'}
+        />
+      );
+    } else if (el.type === 'barcode') {
+      content = (
+        <VectorBarcode
+          x={el.x}
+          y={el.y}
+          width={el.width}
+          height={el.height}
+          code={resolvedData.admissionNumber || 'CMA-26-0101'}
+        />
+      );
+    }
+
+    return (
+      <g
+        key={el.id}
+        transform={transform}
+        onPointerDown={(e) => {
+          if (onElementPointerDown) {
+            e.stopPropagation();
+            onElementPointerDown(e, el);
+          } else if (onSelectElement) {
+            e.stopPropagation();
+            onSelectElement(el.id);
+          }
+        }}
+        style={{
+          cursor: onElementPointerDown && !el.locked ? 'move' : onSelectElement ? 'pointer' : 'default',
+        }}
+      >
+        {content}
+      </g>
+    );
+  };
+
+  /** Renders interactive Canva-style 8-direction Resize Handles + Rotation Handle above all layers */
+  const renderSelectionOverlay = (el: DesignerElement) => {
+    const pad = 0.45;
+    const x1 = el.x - pad;
+    const y1 = el.y - pad;
+    const w = el.width + pad * 2;
+    const h = el.height + pad * 2;
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    const transform = el.rotation ? `rotate(${el.rotation} ${cx} ${cy})` : undefined;
+
+    const corners: { id: ResizeHandleType; x: number; y: number; cursor: string }[] = [
+      { id: 'nw', x: x1, y: y1, cursor: 'nwse-resize' },
+      { id: 'ne', x: x1 + w, y: y1, cursor: 'nesw-resize' },
+      { id: 'se', x: x1 + w, y: y1 + h, cursor: 'nwse-resize' },
+      { id: 'sw', x: x1, y: y1 + h, cursor: 'nesw-resize' },
+    ];
+
+    const edges: { id: ResizeHandleType; x: number; y: number; rw: number; rh: number; cursor: string }[] = [
+      { id: 'n', x: cx - 1.8, y: y1 - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
+      { id: 's', x: cx - 1.8, y: y1 + h - 0.55, rw: 3.6, rh: 1.1, cursor: 'ns-resize' },
+      { id: 'w', x: x1 - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
+      { id: 'e', x: x1 + w - 0.55, y: cy - 1.8, rw: 1.1, rh: 3.6, cursor: 'ew-resize' },
+    ];
+
+    const rotY = y1 - 4.2;
+
+    return (
+      <g transform={transform}>
+        {/* Bounding Box */}
+        <rect
+          x={x1}
+          y={y1}
+          width={w}
+          height={h}
+          fill="none"
+          stroke={el.locked ? '#F59E0B' : '#4F46E5'}
+          strokeWidth={0.4}
+          strokeDasharray={el.locked ? '1.2 0.8' : undefined}
+          pointerEvents="none"
+        />
+
+        {/* Interactive Resize & Rotate Handles (when unlocked & handler provided) */}
+        {!el.locked && onResizePointerDown && (
+          <>
+            {/* Rotation Stem + Knob */}
+            <line
+              x1={cx}
+              y1={y1}
+              x2={cx}
+              y2={rotY + 1.1}
+              stroke="#4F46E5"
+              strokeWidth={0.35}
+              pointerEvents="none"
+            />
+            <g
+              style={{ cursor: 'grab' }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onResizePointerDown(e, el, 'rotate');
+              }}
+            >
+              <circle cx={cx} cy={rotY} r={2.3} fill="transparent" />
+              <circle cx={cx} cy={rotY} r={1.25} fill="#FFFFFF" stroke="#4F46E5" strokeWidth={0.45} />
+              <circle cx={cx} cy={rotY} r={0.38} fill="#4F46E5" />
+            </g>
+
+            {/* 4 Side Edge Resize Pills (stretch W or H directly) */}
+            {edges.map((edge) => (
+              <g
+                key={edge.id}
+                style={{ cursor: edge.cursor }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onResizePointerDown(e, el, edge.id);
+                }}
+              >
+                <rect
+                  x={edge.x - 1}
+                  y={edge.y - 1}
+                  width={edge.rw + 2}
+                  height={edge.rh + 2}
+                  fill="transparent"
+                />
+                <rect
+                  x={edge.x}
+                  y={edge.y}
+                  width={edge.rw}
+                  height={edge.rh}
+                  rx={0.55}
+                  fill="#FFFFFF"
+                  stroke="#4F46E5"
+                  strokeWidth={0.38}
+                />
+              </g>
+            ))}
+
+            {/* 4 Corner Resize Circles (diagonal resize) */}
+            {corners.map((corner) => (
+              <g
+                key={corner.id}
+                style={{ cursor: corner.cursor }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onResizePointerDown(e, el, corner.id);
+                }}
+              >
+                <circle cx={corner.x} cy={corner.y} r={2.4} fill="transparent" />
+                <circle
+                  cx={corner.x}
+                  cy={corner.y}
+                  r={1.15}
+                  fill="#FFFFFF"
+                  stroke="#4F46E5"
+                  strokeWidth={0.45}
+                />
+              </g>
+            ))}
+          </>
+        )}
+
+        {/* Live Dimensions Pill below selection */}
+        <g pointerEvents="none">
+          <rect
+            x={cx - 7.5}
+            y={y1 + h + 1.4}
+            width={15}
+            height={3.2}
+            rx={1}
+            fill={el.locked ? '#B45309' : '#312E81'}
+            fillOpacity={0.9}
+          />
+          <text
+            x={cx}
+            y={y1 + h + 3.6}
+            textAnchor="middle"
+            fontSize={1.85}
+            fontWeight={600}
+            fontFamily="Inter, Arial, sans-serif"
+            fill="#FFFFFF"
+          >
+            {el.width.toFixed(0)}×{el.height.toFixed(0)}mm
+          </text>
+        </g>
+      </g>
+    );
+  };
+
+  return (
+    <svg
+      viewBox={`0 0 ${cardW} ${cardH}`}
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      style={{ ...style, overflow: onResizePointerDown ? 'visible' : 'hidden' }}
+      onPointerDown={() => onSelectElement?.(null)}
+    >
+      <defs>
+        <clipPath id={`${clipUid}-card-bounds`}>
+          <rect x={0} y={0} width={cardW} height={cardH} rx={0} />
+        </clipPath>
+        {grad?.enabled && (
+          <linearGradient
+            id={gradId}
+            gradientTransform={`rotate(${grad.angle ?? 135} 0.5 0.5)`}
+          >
+            <stop offset="0%" stopColor={grad.from || '#FFFFFF'} />
+            <stop offset="100%" stopColor={grad.to || '#EEF2FF'} />
+          </linearGradient>
+        )}
+      </defs>
+
+      {/* Clipped Card Content */}
+      <g clipPath={`url(#${clipUid}-card-bounds)`}>
+        <rect
+          x={0}
+          y={0}
+          width={cardW}
+          height={cardH}
+          fill={grad?.enabled ? `url(#${gradId})` : sideDesign.backgroundColor || '#FFFFFF'}
+        />
+
+        {sideDesign.backgroundImage && (
+          <image
+            href={sideDesign.backgroundImage}
+            x={0}
+            y={0}
+            width={cardW}
+            height={cardH}
+            preserveAspectRatio="xMidYMid slice"
+            opacity={1}
+          />
+        )}
+
+        {/* School Logo Background Watermark Layer */}
+        {wm?.enabled && (
+          <g pointerEvents="none" opacity={wm.opacity ?? 0.08}>
+            {wm.tiled ? (
+              [0.22, 0.5, 0.78].map((rx) =>
+                [0.25, 0.72].map((ry) => (
+                  <WatermarkStamp
+                    key={`${rx}-${ry}`}
+                    cx={cardW * rx}
+                    cy={cardH * ry}
+                    size={15 * (wm.scale || 1)}
+                    rotation={wm.rotation ?? -20}
+                    logoUrl={wmLogoUrl}
+                    logoText={resolvedData.schoolLogoText || 'SC'}
+                    logoColor={resolvedData.schoolLogoColor || '#4338CA'}
+                    schoolName={resolvedData.schoolName || 'SCHOOL'}
+                  />
+                ))
+              )
+            ) : (
+              <WatermarkStamp
+                cx={cardW / 2}
+                cy={cardH * 0.56}
+                size={Math.min(cardW, cardH) * 0.56 * (wm.scale || 1)}
+                rotation={wm.rotation ?? -15}
+                logoUrl={wmLogoUrl}
+                logoText={resolvedData.schoolLogoText || 'SC'}
+                logoColor={resolvedData.schoolLogoColor || '#4338CA'}
+                schoolName={resolvedData.schoolName || 'SCHOOL'}
+              />
+            )}
+          </g>
+        )}
+
+        {sideDesign.elements.map(renderElement)}
+
+        {showGrid && (
+          <g pointerEvents="none" opacity={0.3}>
+            {Array.from({ length: Math.floor(cardW / 5) }).map((_, i) => (
+              <line
+                key={`gx-${i}`}
+                x1={(i + 1) * 5}
+                y1={0}
+                x2={(i + 1) * 5}
+                y2={cardH}
+                stroke="#6366F1"
+                strokeWidth={0.15}
+              />
+            ))}
+            {Array.from({ length: Math.floor(cardH / 5) }).map((_, i) => (
+              <line
+                key={`gy-${i}`}
+                x1={0}
+                y1={(i + 1) * 5}
+                x2={cardW}
+                y2={(i + 1) * 5}
+                stroke="#6366F1"
+                strokeWidth={0.15}
+              />
+            ))}
+            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
+            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
+          </g>
+        )}
+
+        {/* Smart Center / Edge Snap Alignment Guides */}
+        {snapGuides?.x !== null && snapGuides?.x !== undefined && (
+          <line
+            x1={snapGuides.x}
+            y1={0}
+            x2={snapGuides.x}
+            y2={cardH}
+            stroke="#EC4899"
+            strokeWidth={0.35}
+            strokeDasharray="1.2 0.8"
+            pointerEvents="none"
+          />
+        )}
+        {snapGuides?.y !== null && snapGuides?.y !== undefined && (
+          <line
+            x1={0}
+            y1={snapGuides.y}
+            x2={cardW}
+            y2={snapGuides.y}
+            stroke="#EC4899"
+            strokeWidth={0.35}
+            strokeDasharray="1.2 0.8"
+            pointerEvents="none"
+          />
+        )}
+      </g>
+
+      {/* Selection Handles rendered UNCLIPPED so corner/rotate handles never get cut off at card edges */}
+      {selectedEl && renderSelectionOverlay(selectedEl)}
+    </svg>
+  );
+}
