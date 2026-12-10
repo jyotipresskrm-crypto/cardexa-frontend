@@ -3,6 +3,7 @@
 import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { DesignerElement, IDCardTemplate } from '@/types';
+import { FIELD_LABELS, formatDynamicFieldLabels } from '@/constants';
 import { Badge, Card, inputClass } from '@/components/ui/Primitives';
 import { ColorStudio } from './ColorStudio';
 
@@ -88,15 +89,46 @@ export function InspectorPanel({
             <>
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 block mb-1">
-                  Text Content (supports {'{{student_name}}'})
+                  Text Content
                 </label>
-                <input
-                  value={selectedEl.text || ''}
-                  onChange={(e) =>
-                    updateElement(selectedEl.id, { text: e.target.value })
-                  }
-                  className={inputClass}
-                />
+                {selectedEl.text && /\{\{[a-z_]+\}\}/.test(selectedEl.text) ? (
+                  <div className="space-y-2 rounded-xl border border-brand-200 bg-brand-50/50 p-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(selectedEl.text.match(/\{\{[a-z_]+\}\}/g) || []).map(
+                        (token, idx) => (
+                          <span
+                            key={`${token}-${idx}`}
+                            className="inline-flex items-center rounded-full bg-white border border-brand-200 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700"
+                          >
+                            {FIELD_LABELS[token] || token}
+                          </span>
+                        )
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Auto-fills: {formatDynamicFieldLabels(selectedEl.text)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateElement(selectedEl.id, {
+                          text: formatDynamicFieldLabels(selectedEl.text),
+                        })
+                      }
+                      className="text-[11px] font-semibold text-brand-700 hover:underline"
+                    >
+                      Convert to static text
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    value={selectedEl.text || ''}
+                    onChange={(e) =>
+                      updateElement(selectedEl.id, { text: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>

@@ -16,7 +16,7 @@ export default function AdminDesignerPage() {
   return (
     <div>
       <PageHeader
-        title="SVG ID Card Designer"
+        title="ID Card Design Studio"
         description="Design horizontal (85.6 × 54 mm) or vertical (54 × 85.6 mm) CR80 front & back templates."
       />
       <IDCardDesigner/>

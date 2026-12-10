@@ -4,7 +4,6 @@ import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -429,12 +428,9 @@ export default function DedicatedSchoolPanelPage() {
           </div>
         </header>
 
-        <motion.main
+        <main
           key={tab}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6"
+          className="animate-fadeIn flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6"
         >
           {tab === 'overview' && (
             <div className="space-y-6">
@@ -708,7 +704,7 @@ export default function DedicatedSchoolPanelPage() {
           {tab === 'print' && access.canPreviewPrintSheets && (
             <PrintCenterModule schoolScopeId={school.id} />
           )}
-        </motion.main>
+        </main>
       </div>
 
       {/* 3D ID Card Preview Modal */}

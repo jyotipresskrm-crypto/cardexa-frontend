@@ -581,7 +581,7 @@ export function StudentsModule({
         open={Boolean(previewStudent)}
         onClose={() => setPreviewStudent(null)}
         title={previewStudent ? `ID Card Preview — ${previewStudent.studentName}` : 'Preview'}
-        description="Exact CR80 SVG preview using the school's assigned template."
+        description="Exact CR80 ID card preview using the school's assigned template."
       >
         {previewStudent && (() => {
           const sch = schools.find((s) => s.id === previewStudent.schoolId);

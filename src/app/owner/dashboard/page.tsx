@@ -163,7 +163,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-bold text-slate-900">Pending Recharge Requests</h2>
-              <p className="text-xs text-slate-500">Demo payment approvals queue</p>
+              <p className="text-xs text-slate-500">Pending top-up approvals queue</p>
             </div>
             <Link href="/owner/payments" className="text-xs font-semibold text-brand-600 inline-flex items-center gap-1">
               View All <ArrowRight className="h-3.5 w-3.5" />
@@ -183,7 +183,7 @@ export default function OwnerDashboardPage() {
                       {req.adminName} — <span className="text-brand-700">{formatINR(req.amount)}</span>
                     </p>
                     <p className="text-xs text-slate-500">
-                      {req.method} • Ref: {req.referenceId} • Demo
+                      {req.method} • Ref: {req.referenceId}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -273,7 +273,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-900">Recent System Activity</h2>
             <Link href="/owner/settings" className="text-xs font-semibold text-brand-600">
-              Audit Logs
+              Activity History
             </Link>
           </div>
           <div className="space-y-2.5">

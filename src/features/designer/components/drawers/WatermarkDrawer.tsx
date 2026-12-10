@@ -39,7 +39,7 @@ export function WatermarkDrawer({
         className="w-full"
         onClick={onTriggerLogoUpload}
       >
-        <Upload className="h-3.5 w-3.5" /> Upload School Logo (PNG/SVG)
+        <Upload className="h-3.5 w-3.5" /> Upload School Logo
       </Button>
       {watermark.customLogoUrl && (
         <Button

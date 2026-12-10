@@ -31,7 +31,7 @@ const ACCESS_ITEMS: { key: keyof SchoolPanelAccess; label: string; desc: string 
   { key: 'canAddStudents', label: 'Add Students', desc: 'Add new student records from panel' },
   { key: 'canEditStudents', label: 'Edit Students', desc: 'Modify existing student fields & photos' },
   { key: 'canApproveStudents', label: 'Approve Student Data', desc: 'Approve or reject student entries' },
-  { key: 'canEditIDCardDesign', label: 'Edit ID Card Design', desc: 'Open Canva-style SVG Designer for this school' },
+  { key: 'canEditIDCardDesign', label: 'Edit ID Card Design', desc: 'Open ID Card Design Studio for this school' },
   { key: 'canPreviewPrintSheets', label: 'Preview A4 Print Sheets', desc: 'Access CR80 A4 Print Center preview' },
   { key: 'canExportData', label: 'Export Student Data', desc: 'Download CSV/Excel records for this school' },
 ];
@@ -175,13 +175,13 @@ export default function AdminSchoolDetailPage() {
                 variant="outline"
                 onClick={async () => {
                   const next = await regenerateSchoolToken(school.id);
-                  toast('Token Regenerated', {
-                    description: `New portal token: ${next}`,
+                  toast('School Form Link Reset', {
+                    description: `New school form code: ${next}`,
                     variant: 'info',
                   });
                 }}
               >
-                <RefreshCw className="h-3 w-3" /> Regenerate Token
+                <RefreshCw className="h-3 w-3" /> Reset Form Link
               </Button>
             </div>
             <p className="font-mono text-xs text-brand-800 break-all bg-white rounded-lg px-3 py-2 border border-brand-100">
@@ -228,7 +228,7 @@ export default function AdminSchoolDetailPage() {
             href="/admin/designer"
             className="mt-4 text-xs font-semibold text-brand-600 hover:text-brand-700"
           >
-            Customize in SVG Designer →
+            Customize in ID Card Designer →
           </Link>
         </Card>
       </div>

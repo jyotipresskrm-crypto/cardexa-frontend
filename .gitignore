@@ -46,3 +46,6 @@ next-env.d.ts
 .swc
 all_code.txt
 
+# server logs
+/logs/
+

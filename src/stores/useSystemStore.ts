@@ -72,7 +72,7 @@ export const useSystemStore = create<SystemStoreState>()(
           role,
           action,
           resource,
-          ipAddress: '127.0.0.1 (demo)',
+          ipAddress: 'Local Session',
         };
         set((state) => ({ auditLogs: [entry, ...state.auditLogs] }));
       },

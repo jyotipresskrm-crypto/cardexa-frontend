@@ -61,7 +61,7 @@ export default function RegisterPage() {
       status: 'Pending',
       walletBalance: 0,
     });
-    toast('Registration Submitted (Demo)', {
+    toast('Registration Submitted', {
       description: 'Please verify your email address. Account status is Pending Owner approval.',
       variant: 'success',
     });

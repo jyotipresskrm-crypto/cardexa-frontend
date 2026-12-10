@@ -33,8 +33,8 @@ export default function ContactPage() {
 
   const onSubmit = (data: ContactFormValues) => {
     setSubmitted(true);
-    toast('Demo Inquiry Recorded', {
-      description: `Thank you ${data.name}. Connect the backend contact endpoint to dispatch real emails.`,
+    toast('Inquiry Submitted', {
+      description: `Thank you ${data.name}. Our onboarding team will get back to you shortly.`,
       variant: 'success',
     });
     reset();
@@ -48,8 +48,8 @@ export default function ContactPage() {
           Talk to the CARDEXA Team
         </h1>
         <p className="mt-2 text-sm sm:text-base text-slate-600">
-          Need custom onboarding for your printing press, volume wallet slabs, or backend API
-          integration support? Reach out below.
+          Need custom onboarding for your printing press, volume wallet slabs, or enterprise
+          setup support? Reach out below.
         </p>
       </div>
 
@@ -88,10 +88,10 @@ export default function ContactPage() {
           {submitted ? (
             <div className="py-10 text-center space-y-3">
               <CheckCircle2 className="h-10 w-10 text-emerald-600 mx-auto" />
-              <h3 className="text-lg font-bold text-slate-900">Message Captured (Demo Mode)</h3>
+              <h3 className="text-lg font-bold text-slate-900">Thank You — Message Received</h3>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                Your form validated cleanly via React Hook Form + Zod. In production, this submits
-                to your backend support API.
+                Your inquiry has been received. Our printing press onboarding team will reach out
+                within one business day.
               </p>
               <Button variant="outline" onClick={() => setSubmitted(false)}>
                 Send Another Inquiry

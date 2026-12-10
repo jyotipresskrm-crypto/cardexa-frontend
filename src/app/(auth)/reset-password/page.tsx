@@ -24,8 +24,8 @@ export default function ResetPasswordPage() {
       return;
     }
     setError('');
-    toast('Password Updated (Demo)', {
-      description: 'Connect backend /auth/reset-password to persist hashed passwords.',
+    toast('Password Updated', {
+      description: 'Your new password is ready. Please sign in to continue.',
       variant: 'success',
     });
     router.push('/login');

@@ -190,7 +190,7 @@ export function StudioHeaderBar({
           {isFullscreen ? 'Exit Full' : 'Full Screen'}
         </Button>
         <Button size="xs" variant="outline" onClick={onExportSVG}>
-          <Download className="h-3.5 w-3.5" /> Export SVG
+          <Download className="h-3.5 w-3.5" /> Download Vector Design
         </Button>
         <Button size="xs" variant="primary" onClick={onSave}>
           <Save className="h-3.5 w-3.5" /> Save Design

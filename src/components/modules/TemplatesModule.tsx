@@ -79,8 +79,8 @@ export function TemplatesModule({
   const handleSaveUploadedSvg = (e: React.FormEvent) => {
     e.preventDefault();
     if (!svgName.trim() || !frontSvgDataUrl) {
-      toast('Missing SVG', {
-        description: 'Please enter a template name and upload a Front SVG file.',
+      toast('Missing Design File', {
+        description: 'Please enter a template name and upload a Front Side design file.',
         variant: 'warning',
       });
       return;
@@ -177,7 +177,7 @@ export function TemplatesModule({
     };
 
     saveTemplate(newTpl);
-    toast('Custom SVG Template Added', {
+    toast('Custom Design Template Added', {
       description: `"${newTpl.name}" is now available in your Template Library and School Profile picker.`,
       variant: 'success',
     });
@@ -194,20 +194,20 @@ export function TemplatesModule({
         description={
           readOnly
             ? 'Read-only overview. Editing and designing ID cards is restricted to Printing Press Admins and their authorized schools.'
-            : 'Reusable CR80 vector templates. Upload custom SVG designs, flip to preview back sides, or assign to schools.'
+            : 'Reusable CR80 ID card templates. Upload custom designs, flip to preview back sides, or assign to schools.'
         }
         actions={
           !readOnly ? (
             <>
               <Button variant="outline" onClick={() => setUploadOpen(true)}>
                 <Upload className="h-4 w-4 text-brand-600" />
-                Upload SVG Template
+                Upload Custom Design
               </Button>
               <Link
                 href={`${basePath}/designer`}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition"
               >
-                Open SVG Designer
+                Open Design Studio
               </Link>
             </>
           ) : (
@@ -257,7 +257,7 @@ export function TemplatesModule({
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-slate-900 truncate">{tpl.name}</h3>
                     <div className="flex items-center gap-1 shrink-0">
-                      {tpl.isCustomSvg && <Badge variant="violet">SVG</Badge>}
+                      {tpl.isCustomSvg && <Badge variant="violet">Custom</Badge>}
                       <Badge variant="info">{tpl.orientation}</Badge>
                     </div>
                   </div>
@@ -314,8 +314,8 @@ export function TemplatesModule({
       <Modal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        title="Upload Custom SVG ID Card Template"
-        description="Import an SVG design (from CorelDRAW, Illustrator, or Figma) directly into your Template Library."
+        title="Upload Custom ID Card Design"
+        description="Import a vector or image design (from CorelDRAW, Illustrator, or Figma) into your Template Library."
       >
         <form onSubmit={handleSaveUploadedSvg} className="space-y-4">
           <div>
@@ -325,7 +325,7 @@ export function TemplatesModule({
               value={svgName}
               onChange={(e) => setSvgName(e.target.value)}
               className={inputClass}
-              placeholder="e.g., St. Mary Royal Blue SVG"
+              placeholder="e.g., St. Mary Royal Blue Design"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -369,12 +369,12 @@ export function TemplatesModule({
                 className="hidden"
               />
               <FileCode2 className="h-6 w-6 text-brand-600 mx-auto" />
-              <p className="text-xs font-semibold text-slate-900">Front Side SVG *</p>
+              <p className="text-xs font-semibold text-slate-900">Front Side Design *</p>
               <Button type="button" size="xs" variant="outline" onClick={() => frontFileRef.current?.click()}>
-                {frontSvgDataUrl ? 'Replace Front SVG' : 'Choose Front SVG'}
+                {frontSvgDataUrl ? 'Replace Front Design' : 'Choose Front Design'}
               </Button>
               {frontSvgDataUrl && (
-                <img src={frontSvgDataUrl} alt="Front SVG" className="h-16 mx-auto rounded border border-slate-200 object-contain bg-white p-1" />
+                <img src={frontSvgDataUrl} alt="Front side design" className="h-16 mx-auto rounded border border-slate-200 object-contain bg-white p-1" />
               )}
             </div>
 
@@ -390,12 +390,12 @@ export function TemplatesModule({
                 className="hidden"
               />
               <FileCode2 className="h-6 w-6 text-slate-500 mx-auto" />
-              <p className="text-xs font-semibold text-slate-800">Back Side SVG (Optional)</p>
+              <p className="text-xs font-semibold text-slate-800">Back Side Design (Optional)</p>
               <Button type="button" size="xs" variant="outline" onClick={() => backFileRef.current?.click()}>
-                {backSvgDataUrl ? 'Replace Back SVG' : 'Choose Back SVG'}
+                {backSvgDataUrl ? 'Replace Back Design' : 'Choose Back Design'}
               </Button>
               {backSvgDataUrl && (
-                <img src={backSvgDataUrl} alt="Back SVG" className="h-16 mx-auto rounded border border-slate-200 object-contain bg-white p-1" />
+                <img src={backSvgDataUrl} alt="Back side design" className="h-16 mx-auto rounded border border-slate-200 object-contain bg-white p-1" />
               )}
             </div>
           </div>

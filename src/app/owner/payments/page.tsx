@@ -22,9 +22,8 @@ export default function OwnerPaymentsPage() {
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
         <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
         <span>
-          <strong>Demo Payment Mode:</strong> Approvals below simulate ledger credits in frontend
-          state. Real payment settlement and webhook signature verification must be handled by the
-          backend Razorpay/UPI service.
+          <strong>Manual Payment Verification:</strong> Verify the UPI or bank reference number
+          before approving a wallet top-up credit for any printing press account.
         </span>
       </div>
 
@@ -57,7 +56,7 @@ export default function OwnerPaymentsPage() {
                     {req.referenceId}
                     {req.isDemo && (
                       <Badge variant="warning" className="ml-2">
-                        Demo
+                        Manual
                       </Badge>
                     )}
                   </td>

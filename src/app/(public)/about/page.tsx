@@ -14,8 +14,8 @@ export default function AboutPage() {
         <p className="mt-4 text-base text-slate-600 leading-relaxed">
           Every academic session, printing presses collect thousands of student photographs,
           handwritten registers, and spreadsheets across dozens of schools. CARDEXA replaces manual
-          file chasing with a structured, multi-tenant SaaS workflow from school data entry to
-          calibrated A4 CR80 sheet printing.
+          file chasing with a structured workflow from school data entry to calibrated A4 CR80
+          sheet printing.
         </p>
       </div>
 
@@ -24,12 +24,12 @@ export default function AboutPage() {
           {
             icon: Users,
             title: 'Multi-Role Architecture',
-            desc: 'Dedicated workspaces for Platform Owners, Printing Press Admins, permission-scoped Sub-admins, and token-verified School Coordinators.',
+            desc: 'Dedicated workspaces for Platform Owners, Printing Press Admins, permission-scoped Sub-admins, and verified School Coordinators.',
           },
           {
             icon: Layers,
-            title: 'Vector Precision (SVG CR80)',
-            desc: 'Templates are stored as millimeter-accurate SVG layouts (85.6 × 54 mm) so student cards render identically in live previews and print sheets.',
+            title: 'Exact CR80 Card Sizing',
+            desc: 'Templates are stored as millimeter-accurate vector layouts (85.6 × 54 mm) so student cards render identically in live previews and print sheets.',
           },
           {
             icon: Printer,
@@ -39,7 +39,7 @@ export default function AboutPage() {
           {
             icon: ShieldCheck,
             title: 'Ledger-Grade Wallet Billing',
-            desc: 'Designed for idempotent server-side ₹2 per-new-student deductions with an immutable transaction ledger and zero charges on edits or reprints.',
+            desc: 'Strict once-per-student ₹2 deductions with a complete transaction ledger and zero charges on edits or reprints.',
           },
         ].map((item) => {
           const Icon = item.icon;

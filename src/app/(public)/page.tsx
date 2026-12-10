@@ -27,8 +27,8 @@ const FEATURES = [
   },
   {
     icon: Palette,
-    title: 'SVG CR80 ID Card Designer',
-    desc: 'Precision vector designer at 85.6 × 54 mm with drag-and-drop layers, dynamic placeholders, QR codes, and barcodes.',
+    title: 'CR80 ID Card Design Studio',
+    desc: 'Precision vector designer at 85.6 × 54 mm with drag-and-drop layers, smart student fields, QR codes, and barcodes.',
   },
   {
     icon: Printer,
@@ -42,8 +42,8 @@ const FEATURES = [
   },
   {
     icon: ShieldCheck,
-    title: 'Owner, Admin & Sub-Admin RBAC',
-    desc: 'Granular module-level permissions for printing operators and isolated tenant access per printing press.',
+    title: 'Role-Based Staff Permissions',
+    desc: 'Module-level access controls for printing press operators and dedicated workspaces for each printing press.',
   },
 ];
 
@@ -62,15 +62,15 @@ const FAQS = [
   },
   {
     q: 'Are CR80 dimensions preserved when printing on A4 sheets?',
-    a: 'Yes. CARDEXA renders every card using vector SVG in millimeters (85.6 × 54 mm) and outputs a dedicated @media print A4 (210 × 297 mm) 2×5 grid with configurable margins, gaps, cut guides, and back-side duplex offsets.',
+    a: 'Yes. CARDEXA renders every card at exact millimeter scale (85.6 × 54 mm) and outputs a print-ready A4 (210 × 297 mm) 2×5 sheet with configurable margins, gaps, cut guides, and back-side duplex offsets.',
   },
   {
     q: 'Can schools submit student photos from mobile phones?',
     a: 'Yes. The School Data Entry Portal is mobile-responsive and supports both device gallery uploads and live camera capture with crop/zoom controls.',
   },
   {
-    q: 'Is this frontend ready for a custom Node.js / PostgreSQL backend?',
-    a: 'Yes. All API contracts, idempotency headers, and service layers are cleanly separated from UI components in src/services/api/.',
+    q: 'Can our printing press operators work alongside school staff?',
+    a: 'Yes. You can create operator accounts with tailored permissions for print center, student approvals, or design editing while schools only access their own submission link or portal.',
   },
 ];
 

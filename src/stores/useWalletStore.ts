@@ -336,8 +336,8 @@ export const useWalletStore = create<WalletStoreState>()((set, get) => ({
 
     useSystemStore.getState().pushNotification({
       roleTarget: 'owner',
-      title: 'New Demo Recharge Request',
-      message: `${req.adminName} submitted a demo recharge of ₹${req.amount} via ${req.method}.`,
+      title: 'New Wallet Recharge Request',
+      message: `${req.adminName} submitted a wallet recharge request of ₹${req.amount} via ${req.method}.`,
       type: 'wallet',
       createdAt: nowStr,
     });
@@ -360,7 +360,7 @@ export const useWalletStore = create<WalletStoreState>()((set, get) => ({
         req.adminId,
         'credit',
         req.amount,
-        `Demo Recharge Approved (${req.method} • ${req.referenceId})`,
+        `Recharge Approved (${req.method} • ${req.referenceId})`,
         actor
       );
     }

@@ -247,7 +247,7 @@ export default function SchoolDataEntryPortalPage() {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="info" className="bg-brand-600/20 text-brand-100 border-brand-500/30">
-              Token: {school.formToken}
+              Form Code: {school.formToken}
             </Badge>
             <Link
               href={`/school-panel/${school.id}`}

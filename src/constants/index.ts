@@ -19,6 +19,26 @@ export const A4 = {
 
 export const WALLET_CHARGE_NEW_STUDENT = 2; // ₹2 per unique new student submission
 
+export const FIELD_LABELS: Record<string, string> = {
+  '{{student_name}}': 'Student Name',
+  '{{father_name}}': "Father's Name",
+  '{{class}}': 'Class',
+  '{{section}}': 'Section',
+  '{{roll_number}}': 'Roll Number',
+  '{{admission_number}}': 'Admission No.',
+  '{{dob}}': 'Date of Birth',
+  '{{blood_group}}': 'Blood Group',
+  '{{school_name}}': 'School Name',
+  '{{school_address}}': 'School Address',
+  '{{mobile}}': 'Mobile',
+  '{{session}}': 'Academic Session',
+};
+
+export function formatDynamicFieldLabels(text: string | undefined): string {
+  if (!text) return '';
+  return text.replace(/\{\{[a-z_]+\}\}/g, (match) => FIELD_LABELS[match] || match);
+}
+
 export const DYNAMIC_FIELDS = [
   { token: '{{student_name}}', label: 'Student Name', sample: 'Aarav Mishra' },
   { token: '{{father_name}}', label: "Father's Name", sample: 'Rajesh Mishra' },

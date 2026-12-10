@@ -162,8 +162,8 @@ export default function AdminSettingsPage() {
           <Button
             variant="outline"
             onClick={() =>
-              toast('Password Change (Demo)', {
-                description: 'Connect /api/v1/auth/reset-password on the backend to persist.',
+              toast('Password Update', {
+                description: 'Password updates are saved once connected to your press account server.',
                 variant: 'info',
               })
             }

@@ -265,7 +265,7 @@ export function IDCardDesigner({
           width: 26,
           height: 26,
         });
-        toast('SVG Added to Canvas', {
+        toast('Vector Graphic Added', {
           description: 'Drag corners to resize or move anywhere on the card.',
           variant: 'success',
         });
@@ -343,7 +343,7 @@ export function IDCardDesigner({
     a.download = `${draft.name.toLowerCase().replace(/\s+/g, '-')}-${side}.svg`;
     a.click();
     URL.revokeObjectURL(url);
-    toast('Vector SVG Exported', { variant: 'info' });
+    toast('Vector Design Downloaded', { variant: 'info' });
   };
 
   const basePxWidth = draft.orientation === 'vertical' ? 270 : 450;

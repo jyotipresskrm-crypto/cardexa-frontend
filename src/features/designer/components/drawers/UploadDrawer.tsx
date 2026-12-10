@@ -25,12 +25,12 @@ export function UploadDrawer({
   return (
     <div className="space-y-3">
       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-        Upload SVG, Logos & Images
+        Upload Graphics, Logos & Images
       </p>
 
       <div className="rounded-xl border border-dashed border-brand-300 bg-brand-50/40 p-3 space-y-2 text-center">
         <p className="text-xs font-semibold text-slate-800">
-          Upload SVG Graphic
+          Upload Vector Graphic
         </p>
         <p className="text-[10px] text-slate-500">
           Vector icons, crests, ribbons, badges — drag & resize freely
@@ -41,7 +41,7 @@ export function UploadDrawer({
           className="w-full"
           onClick={onTriggerSvgUpload}
         >
-          <Upload className="h-3.5 w-3.5" /> Add SVG Layer
+          <Upload className="h-3.5 w-3.5" /> Add Vector Graphic
         </Button>
       </div>
 
@@ -67,7 +67,7 @@ export function UploadDrawer({
           Full Card Background
         </p>
         <p className="text-[10px] text-slate-500">
-          Upload a full SVG/PNG backdrop for the {side} side
+          Upload a full background image or vector file for the {side} side
         </p>
         <div className="flex gap-1.5">
           <Button

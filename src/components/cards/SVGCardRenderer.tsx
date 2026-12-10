@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
 import { CardSideDesign, DesignerElement, IDCardTemplate, School, Student } from '@/types';
 import { CR80 } from '@/constants';
+import { formatDynamicFieldLabels } from '@/constants';
 
 export type ResizeHandleType = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
 
@@ -419,7 +420,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
       );
     } else if (el.type === 'text') {
       const displayText = showRawPlaceholders
-        ? el.text || ''
+        ? formatDynamicFieldLabels(el.text)
         : resolveDynamicText(el.text, resolvedData);
       const anchor =
         el.align === 'center' ? 'middle' : el.align === 'right' ? 'end' : 'start';

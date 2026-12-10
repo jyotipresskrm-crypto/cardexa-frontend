@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
 import { FlipHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
 import { DesignerElement, IDCardTemplate, School } from '@/types';
 import {
@@ -98,7 +97,7 @@ export function DesignerCanvas({
                 : 'border-slate-200 bg-white text-slate-600'
             }`}
           >
-            {showRawPlaceholders ? '{{Tags}}' : 'Live Data'}
+            {showRawPlaceholders ? 'Field Names' : 'Live Data'}
           </button>
         </div>
 
@@ -137,13 +136,12 @@ export function DesignerCanvas({
         onPointerLeave={onCanvasPointerUp}
         style={{ perspective: '1400px' }}
       >
-        <motion.div
+        <div
           key={side}
-          initial={{ rotateY: side === 'back' ? -90 : 90, opacity: 0.7 }}
-          animate={{ rotateY: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 22 }}
           ref={svgWrapRef}
-          className="rounded-xl shadow-2xl border border-slate-300 bg-white shrink-0"
+          className={`rounded-xl shadow-2xl border border-slate-300 bg-white shrink-0 ${
+            side === 'back' ? 'animate-card-flip-back' : 'animate-card-flip-front'
+          }`}
           style={{
             width: `${scaledWidth}px`,
             aspectRatio:
@@ -163,7 +161,7 @@ export function DesignerCanvas({
             showGrid={showGrid}
             className="w-full h-full"
           />
-        </motion.div>
+        </div>
       </div>
 
       {/* Bottom Helper Bar */}
