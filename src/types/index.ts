@@ -187,6 +187,7 @@ export interface DesignerElement {
   fontSize?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
   fontStyle?: 'normal' | 'italic';
+  textTransform?: 'none' | 'uppercase';
   letterSpacing?: number;
   color?: string;
   align?: 'left' | 'center' | 'right';

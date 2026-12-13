@@ -1,0 +1,2 @@
+export const CANVAS_ZOOM_FACTOR = 2.5;
+export const MAX_CANVAS_ZOOM = 500 * CANVAS_ZOOM_FACTOR;

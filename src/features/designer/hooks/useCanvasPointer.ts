@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CardSideDesign, DesignerElement, DesignerElementType } from '@/types';
 import { ResizeHandleType } from '@/components/cards/SVGCardRenderer';
 
+type SelectionMarquee = { x: number; y: number; width: number; height: number };
+
 type PointerAction =
   | {
       mode: 'drag';
@@ -60,6 +62,7 @@ export function useCanvasPointer({
   snapToObjectsEnabled,
   updateElement,
   selectElement,
+  selectElements,
   pushHistorySnapshot,
 }: {
   cardW: number;
@@ -73,21 +76,31 @@ export function useCanvasPointer({
     skipHistory?: boolean
   ) => void;
   selectElement: (id: string | null, additive?: boolean) => void;
+  selectElements: (ids: string[]) => void;
   pushHistorySnapshot: () => void;
 }) {
   const svgWrapRef = useRef<HTMLDivElement | null>(null);
   const pointerActionRef = useRef<PointerAction | null>(null);
+  const marqueeActionRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+  } | null>(null);
+  const selectionMarqueeRef = useRef<SelectionMarquee | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const latestPointerRef = useRef<{
     clientX: number;
     clientY: number;
     shiftKey: boolean;
+    ctrlKey: boolean;
   } | null>(null);
 
   const [snapGuides, setSnapGuides] = useState<{
     x?: number | null;
     y?: number | null;
   }>({});
+  const [selectionMarquee, setSelectionMarquee] =
+    useState<SelectionMarquee | null>(null);
 
   useEffect(() => {
     return () => {
@@ -99,9 +112,11 @@ export function useCanvasPointer({
 
   const onElementPointerDown = useCallback(
     (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => {
+      if (e.button !== 0) return;
       selectElement(el.id, e.shiftKey);
       if (e.shiftKey) return;
       if (el.locked) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
       pushHistorySnapshot();
       pointerActionRef.current = {
         mode: 'drag',
@@ -121,7 +136,8 @@ export function useCanvasPointer({
       el: DesignerElement,
       handle: ResizeHandleType
     ) => {
-      if (el.locked) return;
+      if (e.button !== 0 || el.locked) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
       selectElement(el.id);
       pushHistorySnapshot();
 
@@ -159,10 +175,60 @@ export function useCanvasPointer({
     [cardH, cardW, pushHistorySnapshot, selectElement]
   );
 
+  const onCanvasPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      marqueeActionRef.current = {
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+      };
+      selectionMarqueeRef.current = null;
+      setSelectionMarquee(null);
+      selectElements([]);
+    },
+    [selectElements]
+  );
+
+  const getSelectionMarquee = useCallback(
+    (
+      startClientX: number,
+      startClientY: number,
+      clientX: number,
+      clientY: number
+    ): SelectionMarquee | null => {
+      const svgEl = svgWrapRef.current?.querySelector('svg');
+      if (!svgEl) return null;
+      const rect = svgEl.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+
+      const deltaX = clientX - startClientX;
+      const deltaY = clientY - startClientY;
+      if (Math.hypot(deltaX, deltaY) < 3) return null;
+
+      const startX = ((startClientX - rect.left) / rect.width) * cardW;
+      const startY = ((startClientY - rect.top) / rect.height) * cardH;
+      const currentX = ((clientX - rect.left) / rect.width) * cardW;
+      const currentY = ((clientY - rect.top) / rect.height) * cardH;
+      const x = Math.max(0, Math.min(startX, currentX));
+      const y = Math.max(0, Math.min(startY, currentY));
+      const right = Math.min(cardW, Math.max(startX, currentX));
+      const bottom = Math.min(cardH, Math.max(startY, currentY));
+
+      return right > x && bottom > y
+        ? { x, y, width: right - x, height: bottom - y }
+        : null;
+    },
+    [cardH, cardW]
+  );
+
   const applyPointerMove = (
     clientX: number,
     clientY: number,
-    shiftKey: boolean
+    shiftKey: boolean,
+    ctrlKey: boolean
   ) => {
     const action = pointerActionRef.current;
     if (!action || !svgWrapRef.current) return;
@@ -254,21 +320,51 @@ export function useCanvasPointer({
       let nextH = action.origH;
 
       const h = action.handle;
-      if (h.includes('e')) {
-        nextW = Math.max(minW, action.origW + dxMm);
+      const isCorner = h.length === 2;
+      const horizontalDirection = h.includes('e') ? 1 : -1;
+      const verticalDirection = h.includes('s') ? 1 : -1;
+
+      if (isCorner && ctrlKey) {
+        const scaleX =
+          1 + (dxMm * horizontalDirection) / action.origW;
+        const scaleY =
+          1 + (dyMm * verticalDirection) / action.origH;
+        const scale =
+          Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
+        const constrainedScale = Math.max(
+          minW / action.origW,
+          minH / action.origH,
+          scale
+        );
+        nextW = action.origW * constrainedScale;
+        nextH = action.origH * constrainedScale;
+      } else {
+        const resizeFactor = shiftKey ? 2 : 1;
+        if (h.includes('e') || h.includes('w')) {
+          nextW = Math.max(
+            minW,
+            action.origW +
+              dxMm * horizontalDirection * resizeFactor
+          );
+        }
+        if (h.includes('n') || h.includes('s')) {
+          nextH = Math.max(
+            minH,
+            action.origH + dyMm * verticalDirection * resizeFactor
+          );
+        }
       }
-      if (h.includes('s')) {
-        nextH = Math.max(minH, action.origH + dyMm);
-      }
-      if (h.includes('w')) {
-        const candidateW = Math.max(minW, action.origW - dxMm);
-        nextX = action.origX + (action.origW - candidateW);
-        nextW = candidateW;
-      }
-      if (h.includes('n')) {
-        const candidateH = Math.max(minH, action.origH - dyMm);
-        nextY = action.origY + (action.origH - candidateH);
-        nextH = candidateH;
+
+      if (shiftKey) {
+        nextX = action.origX + (action.origW - nextW) / 2;
+        nextY = action.origY + (action.origH - nextH) / 2;
+      } else {
+        if (h.includes('w')) {
+          nextX = action.origX + (action.origW - nextW);
+        }
+        if (h.includes('n')) {
+          nextY = action.origY + (action.origH - nextH);
+        }
       }
 
       const patch: Partial<DesignerElement> = {
@@ -292,22 +388,69 @@ export function useCanvasPointer({
   };
 
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const marqueeAction = marqueeActionRef.current;
+    if (marqueeAction) {
+      if (e.pointerId !== marqueeAction.pointerId) return;
+      const bounds = getSelectionMarquee(
+        marqueeAction.startClientX,
+        marqueeAction.startClientY,
+        e.clientX,
+        e.clientY
+      );
+      selectionMarqueeRef.current = bounds;
+      setSelectionMarquee(bounds);
+      return;
+    }
+
     if (!pointerActionRef.current) return;
     latestPointerRef.current = {
       clientX: e.clientX,
       clientY: e.clientY,
       shiftKey: e.shiftKey,
+      ctrlKey: e.ctrlKey,
     };
     if (rafIdRef.current !== null) return;
     rafIdRef.current = requestAnimationFrame(() => {
       rafIdRef.current = null;
       const pt = latestPointerRef.current;
       if (!pt || !pointerActionRef.current) return;
-      applyPointerMove(pt.clientX, pt.clientY, pt.shiftKey);
+      applyPointerMove(pt.clientX, pt.clientY, pt.shiftKey, pt.ctrlKey);
     });
   };
 
-  const onCanvasPointerUp = useCallback(() => {
+  const onCanvasPointerUp = useCallback(
+    (e?: React.PointerEvent<HTMLDivElement>) => {
+    const marqueeAction = marqueeActionRef.current;
+    if (marqueeAction && (!e || e.pointerId === marqueeAction.pointerId)) {
+      if (e) {
+        selectionMarqueeRef.current = getSelectionMarquee(
+          marqueeAction.startClientX,
+          marqueeAction.startClientY,
+          e.clientX,
+          e.clientY
+        );
+      }
+
+      const bounds = selectionMarqueeRef.current;
+      if (bounds) {
+        const selectedIds = sideDesign.elements
+          .filter(
+            (element) =>
+              element.visible &&
+              element.x < bounds.x + bounds.width &&
+              element.x + element.width > bounds.x &&
+              element.y < bounds.y + bounds.height &&
+              element.y + element.height > bounds.y
+          )
+          .map((element) => element.id);
+        selectElements(selectedIds);
+      }
+
+      marqueeActionRef.current = null;
+      selectionMarqueeRef.current = null;
+      setSelectionMarquee(null);
+    }
+
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
@@ -315,11 +458,15 @@ export function useCanvasPointer({
     latestPointerRef.current = null;
     pointerActionRef.current = null;
     setSnapGuides({});
-  }, []);
+    },
+    [getSelectionMarquee, selectElements, sideDesign.elements]
+  );
 
   return {
     svgWrapRef,
     snapGuides,
+    selectionMarquee,
+    onCanvasPointerDown,
     onElementPointerDown,
     onResizePointerDown,
     onCanvasPointerMove,

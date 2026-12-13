@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { buildCardDataFromStudent } from '@/components/cards/SVGCardRenderer';
 import { svgToSafeDataUrl } from '@/lib/sanitizeSvg';
 import { CardThemePreset, LeftToolTab } from './constants/designerPresets';
+import { CANVAS_ZOOM_FACTOR, MAX_CANVAS_ZOOM } from './constants/canvas';
 import { useDesignerHistory } from './hooks/useDesignerHistory';
 import { useCanvasPointer } from './hooks/useCanvasPointer';
 import { useDesignerShortcuts } from './hooks/useDesignerShortcuts';
@@ -46,6 +47,7 @@ const MIN_CANVAS_PANEL_WIDTH = 360;
 const RESIZE_HANDLE_WIDTH = 8;
 const STUDIO_GRID_GAP = 8;
 const QUICK_COLORS_PANEL_WIDTH = 44;
+const CANVAS_FIT_MARGIN = 16;
 const GRID_FIXED_WIDTH =
   2 * RESIZE_HANDLE_WIDTH +
   5 * STUDIO_GRID_GAP +
@@ -55,6 +57,30 @@ type StudioGridStyle = React.CSSProperties & {
   '--designer-left-panel-width': string;
   '--designer-right-panel-width': string;
 };
+
+function getFitToPageZoom(
+  viewport: HTMLDivElement,
+  basePxWidth: number,
+  cardW: number,
+  cardH: number,
+  rulerOffset: number
+) {
+  const availableWidth =
+    viewport.clientWidth - rulerOffset - CANVAS_FIT_MARGIN * 2;
+  const availableHeight =
+    viewport.clientHeight - rulerOffset - CANVAS_FIT_MARGIN * 2;
+  if (availableWidth <= 0 || availableHeight <= 0) return 25;
+
+  const widthZoom = availableWidth / basePxWidth;
+  const heightZoom = availableHeight / (basePxWidth * (cardH / cardW));
+  return Math.max(
+    25,
+    Math.min(
+      MAX_CANVAS_ZOOM,
+      Math.floor(Math.min(widthZoom, heightZoom) * 100)
+    )
+  );
+}
 
 export function IDCardDesigner({
   initialTemplateId,
@@ -111,17 +137,20 @@ export function IDCardDesigner({
         ? selectedElIds.filter((selectedId) => selectedId !== id)
         : [...selectedElIds, id];
       setSelectedElIds(next);
-      if (alreadySelected && selectedElId === id) {
-        setSelectedElId(next[next.length - 1] || null);
-      } else {
-        setSelectedElId(id);
-      }
+      setSelectedElId(next.length === 1 ? next[0] : null);
     },
-    [selectedElId, selectedElIds, setSelectedElId]
+    [selectedElIds, setSelectedElId]
+  );
+  const selectElements = useCallback(
+    (ids: string[]) => {
+      setSelectedElIds(ids);
+      setSelectedElId(ids.length === 1 ? ids[0] : null);
+    },
+    [setSelectedElId]
   );
   const [leftTab, setLeftTab] = useState<LeftToolTab>('add');
   const [showGrid, setShowGrid] = useState(true);
-  const [showGuidelines, setShowGuidelines] = useState(false);
+  const [showSafeArea, setShowSafeArea] = useState(false);
   const [showAlignmentGuides, setShowAlignmentGuides] = useState(false);
   const [showRulers, setShowRulers] = useState(true);
   const [rulerUnit, setRulerUnit] = useState<RulerUnit>('mm');
@@ -130,7 +159,14 @@ export function IDCardDesigner({
   const [clipboardElement, setClipboardElement] =
     useState<DesignerElement | null>(null);
   const [showRawPlaceholders, setShowRawPlaceholders] = useState(false);
-  const [zoom, setZoom] = useState(145);
+  const [zoom, setZoom] = useState(100 * CANVAS_ZOOM_FACTOR);
+  const [fitToPageActive, setFitToPageActive] = useState(false);
+  const setManualZoom = useCallback<
+    React.Dispatch<React.SetStateAction<number>>
+  >((nextZoom) => {
+    setFitToPageActive(false);
+    setZoom(nextZoom);
+  }, []);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [leftPanelWidth, setLeftPanelWidth] = useState(
     MIN_LEFT_PANEL_WIDTH
@@ -145,6 +181,7 @@ export function IDCardDesigner({
     lockedSchoolId || schools[0]?.id || ''
   );
   const studioGridRef = useRef<HTMLDivElement | null>(null);
+  const canvasViewportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -403,6 +440,42 @@ export function IDCardDesigner({
     draft.orientation === 'vertical'
       ? CR80.VERTICAL_HEIGHT_MM
       : CR80.HORIZONTAL_HEIGHT_MM;
+  const basePxWidth = draft.orientation === 'vertical' ? 270 : 450;
+  const updateFitToPageZoom = useCallback(
+    (viewport: HTMLDivElement) => {
+      const rulerOffset = showRulers ? 24 : 0;
+      const nextZoom = getFitToPageZoom(
+        viewport,
+        basePxWidth,
+        cardW,
+        cardH,
+        rulerOffset
+      );
+      setZoom((currentZoom) =>
+        currentZoom === nextZoom ? currentZoom : nextZoom
+      );
+    },
+    [basePxWidth, cardH, cardW, showRulers]
+  );
+  const fitToPage = useCallback(() => {
+    const viewport = canvasViewportRef.current;
+    if (!viewport) return;
+
+    setFitToPageActive(true);
+    updateFitToPageZoom(viewport);
+    viewport.scrollLeft = 0;
+    viewport.scrollTop = 0;
+  }, [updateFitToPageZoom]);
+
+  useEffect(() => {
+    if (!fitToPageActive) return;
+    const viewport = canvasViewportRef.current;
+    if (!viewport) return;
+
+    const observer = new ResizeObserver(() => updateFitToPageZoom(viewport));
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [fitToPageActive, isFullscreen, updateFitToPageZoom]);
 
   const watermark: WatermarkConfig = sideDesign.watermark || {
     enabled: false,
@@ -415,6 +488,8 @@ export function IDCardDesigner({
   const {
     svgWrapRef,
     snapGuides,
+    selectionMarquee,
+    onCanvasPointerDown,
     onElementPointerDown,
     onResizePointerDown,
     onCanvasPointerMove,
@@ -427,6 +502,7 @@ export function IDCardDesigner({
     snapToObjectsEnabled,
     updateElement,
     selectElement,
+    selectElements,
     pushHistorySnapshot,
   });
 
@@ -515,14 +591,12 @@ export function IDCardDesigner({
       );
       if (remainingSelections.length !== selectedElIds.length) {
         setSelectedElIds(remainingSelections);
-        if (selectedElId === id) {
-          setSelectedElId(
-            remainingSelections[remainingSelections.length - 1] || null
-          );
-        }
+        setSelectedElId(
+          remainingSelections.length === 1 ? remainingSelections[0] : null
+        );
       }
     },
-    [selectedElId, selectedElIds, setSelectedElId, updateSideDesign]
+    [selectedElIds, setSelectedElId, updateSideDesign]
   );
 
   const copySelected = useCallback(() => {
@@ -851,7 +925,7 @@ export function IDCardDesigner({
     },
     onChangeOrientation: toggleOrientation,
     toggleGrid: () => setShowGrid((value) => !value),
-    toggleGuidelines: () => setShowGuidelines((value) => !value),
+    toggleSafeArea: () => setShowSafeArea((value) => !value),
     toggleAlignmentGuides: () =>
       setShowAlignmentGuides((value) => !value),
     toggleRulers: () => setShowRulers((value) => !value),
@@ -864,7 +938,8 @@ export function IDCardDesigner({
     exportSVG: () => {
       void handleExportSVG();
     },
-    setZoom,
+    setZoom: setManualZoom,
+    fitToPage,
     alignSelected,
     moveLayer,
     handleUndo,
@@ -878,7 +953,6 @@ export function IDCardDesigner({
     updateElement,
   });
 
-  const basePxWidth = draft.orientation === 'vertical' ? 270 : 450;
   const scaledWidth = Math.round((basePxWidth * zoom) / 100);
 
   const workspace = (
@@ -930,26 +1004,26 @@ export function IDCardDesigner({
           )?.front.elements[0]?.id;
           setSelectedElIds(nextSelectedId ? [nextSelectedId] : []);
         }}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
         side={side}
         onChangeSide={(nextSide) => {
           setSide(nextSide);
           selectElement(null);
         }}
-        orientation={draft.orientation}
-        onChangeOrientation={toggleOrientation}
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => setIsFullscreen((v) => !v)}
-        onExportSVG={handleExportSVG}
-        onSave={handleSave}
       />
 
       <ContextualToolbar
         selectedEl={selectedEl}
         selectedElementCount={selectedElementCount}
+        orientation={draft.orientation}
+        onChangeOrientation={toggleOrientation}
+        onExportSVG={handleExportSVG}
+        onSave={handleSave}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
         rulerUnit={rulerUnit}
         onChangeRulerUnit={setRulerUnit}
         canPaste={Boolean(clipboardElement)}
@@ -1016,7 +1090,9 @@ export function IDCardDesigner({
             selectElement(null);
           }}
           zoom={zoom}
-          onZoomChange={setZoom}
+          onZoomChange={setManualZoom}
+          onFitToPage={fitToPage}
+          canvasViewportRef={canvasViewportRef}
           scaledWidth={scaledWidth}
           cardW={cardW}
           cardH={cardH}
@@ -1028,16 +1104,18 @@ export function IDCardDesigner({
           canApplyDocumentColor={canApplyDocumentColor}
           onApplyDocumentColor={applyDocumentColor}
           onSelectElement={selectElement}
+          selectionMarquee={selectionMarquee}
+          onCanvasPointerDown={onCanvasPointerDown}
           onElementPointerDown={onElementPointerDown}
           onUpdateText={(id, text) => updateElement(id, { text })}
           onResizePointerDown={onResizePointerDown}
           snapGuides={snapGuides}
           showGrid={showGrid}
-          showGuidelines={showGuidelines}
+          showSafeArea={showSafeArea}
           showAlignmentGuides={showAlignmentGuides}
           showRulers={showRulers}
           onToggleGrid={() => setShowGrid((v) => !v)}
-          onToggleGuidelines={() => setShowGuidelines((v) => !v)}
+          onToggleSafeArea={() => setShowSafeArea((v) => !v)}
           onToggleAlignmentGuides={() =>
             setShowAlignmentGuides((v) => !v)
           }

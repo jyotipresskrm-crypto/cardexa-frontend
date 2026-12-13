@@ -257,7 +257,9 @@ export interface SVGCardRendererProps {
   showRawPlaceholders?: boolean;
   selectedElementId?: string | null;
   selectedElementIds?: string[];
+  selectionMarquee?: { x: number; y: number; width: number; height: number } | null;
   onSelectElement?: (id: string | null, additive?: boolean) => void;
+  onCanvasPointerDown?: (e: React.PointerEvent<SVGSVGElement>) => void;
   onElementPointerDown?: (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => void;
   onResizePointerDown?: (
     e: React.PointerEvent<SVGElement>,
@@ -267,7 +269,7 @@ export interface SVGCardRendererProps {
   onUpdateText?: (id: string, text: string) => void;
   snapGuides?: { x?: number | null; y?: number | null };
   showGrid?: boolean;
-  showGuidelines?: boolean;
+  showSafeArea?: boolean;
   showAlignmentGuides?: boolean;
   selectionHandleScale?: number;
   className?: string;
@@ -281,13 +283,15 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
   showRawPlaceholders = false,
   selectedElementId,
   selectedElementIds,
+  selectionMarquee,
   onSelectElement,
+  onCanvasPointerDown,
   onElementPointerDown,
   onResizePointerDown,
   onUpdateText,
   snapGuides,
   showGrid = false,
-  showGuidelines = false,
+  showSafeArea = false,
   showAlignmentGuides = false,
   selectionHandleScale = 1,
   className,
@@ -299,7 +303,10 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
   const cancelInlineTextEditRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (editingTextId) textEditorRef.current?.focus();
+    if (editingTextId) {
+      textEditorRef.current?.focus();
+      textEditorRef.current?.select();
+    }
   }, [editingTextId]);
 
   const isVertical = template.orientation === 'vertical';
@@ -333,6 +340,12 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
     const transform = el.rotation
       ? `rotate(${el.rotation} ${el.x + el.width / 2} ${el.y + el.height / 2})`
       : undefined;
+    const displayText =
+      el.type === 'text'
+        ? showRawPlaceholders
+          ? formatDynamicFieldLabels(el.text)
+          : resolveDynamicText(el.text, resolvedData)
+        : '';
 
     let content: React.ReactNode = null;
     const weightMap = {
@@ -454,9 +467,6 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
         />
       );
     } else if (el.type === 'text') {
-      const displayText = showRawPlaceholders
-        ? formatDynamicFieldLabels(el.text)
-        : resolveDynamicText(el.text, resolvedData);
       const anchor =
         el.align === 'center' ? 'middle' : el.align === 'right' ? 'end' : 'start';
       const textX =
@@ -480,6 +490,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
               fontWeight={weightMap[el.fontWeight || 'normal']}
               fontStyle={el.fontStyle || 'normal'}
               letterSpacing={el.letterSpacing || 0}
+              style={{ textTransform: el.textTransform || 'none' }}
               fill={el.color || '#0F172A'}
               opacity={el.opacity ?? 1}
             >
@@ -605,6 +616,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
         key={el.id}
         transform={transform}
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
           if (onElementPointerDown) {
             e.stopPropagation();
             onElementPointerDown(e, el);
@@ -622,8 +634,9 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
           )
             return;
           e.stopPropagation();
+          e.preventDefault();
           cancelInlineTextEditRef.current = false;
-          setInlineTextValue(el.text || '');
+          setInlineTextValue(displayText);
           setEditingTextId(el.id);
         }}
         style={{
@@ -640,6 +653,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
           >
             <input
               ref={textEditorRef}
+              autoFocus
               type="text"
               value={inlineTextValue}
               onPointerDown={(e) => e.stopPropagation()}
@@ -647,7 +661,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
               onBlur={() => {
                 if (
                   !cancelInlineTextEditRef.current &&
-                  inlineTextValue !== (el.text || '')
+                  inlineTextValue !== displayText
                 ) {
                   onUpdateText?.(el.id, inlineTextValue);
                 }
@@ -669,16 +683,20 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                 width: '100%',
                 height: '100%',
                 boxSizing: 'border-box',
-                padding: '0 2px',
-                border: '1px solid #4F46E5',
-                borderRadius: '2px',
+                padding: 0,
+                border: 'none',
+                borderRadius: 0,
                 outline: 'none',
-                background: '#FFFFFF',
+                background: 'transparent',
+                caretColor: '#4F46E5',
+                cursor: 'text',
+                userSelect: 'text',
                 color: el.color || '#0F172A',
                 fontFamily: el.fontFamily || 'Inter, Arial, sans-serif',
                 fontSize: `${el.fontSize || 3.2}px`,
                 fontStyle: el.fontStyle || 'normal',
                 fontWeight: weightMap[el.fontWeight || 'normal'],
+                textTransform: el.textTransform || 'none',
                 letterSpacing: `${el.letterSpacing || 0}px`,
                 textAlign: el.align || 'left',
               }}
@@ -727,7 +745,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
           height={h}
           fill="none"
           stroke={el.locked ? '#F59E0B' : '#4F46E5'}
-          strokeWidth={0.4}
+          strokeWidth={0.2}
           strokeDasharray={el.locked ? '1.2 0.8' : undefined}
           pointerEvents="none"
         />
@@ -742,12 +760,13 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
               x2={cx}
               y2={rotY + 1.1 * handleScale}
               stroke="#4F46E5"
-              strokeWidth={0.35 * handleScale}
+              strokeWidth={0.2 * handleScale}
               pointerEvents="none"
             />
             <g
               style={{ cursor: 'grab' }}
               onPointerDown={(e) => {
+                if (e.button !== 0) return;
                 e.stopPropagation();
                 onResizePointerDown(e, el, 'rotate');
               }}
@@ -764,7 +783,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                 r={1.25 * handleScale}
                 fill="#FFFFFF"
                 stroke="#4F46E5"
-                strokeWidth={0.45 * handleScale}
+                strokeWidth={0.25 * handleScale}
               />
               <circle
                 cx={cx}
@@ -786,6 +805,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                   key={edge.id}
                   style={{ cursor: edge.cursor }}
                   onPointerDown={(e) => {
+                    if (e.button !== 0) return;
                     e.stopPropagation();
                     onResizePointerDown(e, el, edge.id);
                   }}
@@ -805,7 +825,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                     rx={0.55 * handleScale}
                     fill="#FFFFFF"
                     stroke="#4F46E5"
-                    strokeWidth={0.38 * handleScale}
+                    strokeWidth={0.2 * handleScale}
                   />
                 </g>
               );
@@ -817,6 +837,7 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                 key={corner.id}
                 style={{ cursor: corner.cursor }}
                 onPointerDown={(e) => {
+                  if (e.button !== 0) return;
                   e.stopPropagation();
                   onResizePointerDown(e, el, corner.id);
                 }}
@@ -833,36 +854,13 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
                   r={1.15 * handleScale}
                   fill="#FFFFFF"
                   stroke="#4F46E5"
-                  strokeWidth={0.45 * handleScale}
+                  strokeWidth={0.25 * handleScale}
                 />
               </g>
             ))}
           </>
         )}
 
-        {/* Live Dimensions Pill below selection */}
-        <g pointerEvents="none">
-          <rect
-            x={cx - 7.5}
-            y={y1 + h + 1.4}
-            width={15}
-            height={3.2}
-            rx={1}
-            fill={el.locked ? '#B45309' : '#312E81'}
-            fillOpacity={0.9}
-          />
-          <text
-            x={cx}
-            y={y1 + h + 3.6}
-            textAnchor="middle"
-            fontSize={1.85}
-            fontWeight={600}
-            fontFamily="Inter, Arial, sans-serif"
-            fill="#FFFFFF"
-          >
-            {el.width.toFixed(0)}×{el.height.toFixed(0)}mm
-          </text>
-        </g>
       </g>
     );
   };
@@ -873,7 +871,14 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       style={{ ...style, overflow: onResizePointerDown ? 'visible' : 'hidden' }}
-      onPointerDown={() => onSelectElement?.(null)}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        if (onCanvasPointerDown) {
+          onCanvasPointerDown(e);
+        } else {
+          onSelectElement?.(null);
+        }
+      }}
     >
       <defs>
         <clipPath id={`${clipUid}-card-bounds`}>
@@ -917,6 +922,33 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
           />
         )}
 
+        {showGrid && (
+          <g data-editor-only="true" pointerEvents="none" opacity={0.3}>
+            {Array.from({ length: Math.floor(cardW / 5) }).map((_, i) => (
+              <line
+                key={`gx-${i}`}
+                x1={(i + 1) * 5}
+                y1={0}
+                x2={(i + 1) * 5}
+                y2={cardH}
+                stroke="#6366F1"
+                strokeWidth={0.15}
+              />
+            ))}
+            {Array.from({ length: Math.floor(cardH / 5) }).map((_, i) => (
+              <line
+                key={`gy-${i}`}
+                x1={0}
+                y1={(i + 1) * 5}
+                x2={cardW}
+                y2={(i + 1) * 5}
+                stroke="#6366F1"
+                strokeWidth={0.15}
+              />
+            ))}
+          </g>
+        )}
+
         {/* School Logo Background Watermark Layer */}
         {wm?.enabled && (
           <g pointerEvents="none" opacity={wm.opacity ?? 0.08}>
@@ -953,51 +985,20 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
 
         {sideDesign.elements.map(renderElement)}
 
-        {showGrid && (
-          <g data-editor-only="true" pointerEvents="none" opacity={0.3}>
-            {Array.from({ length: Math.floor(cardW / 5) }).map((_, i) => (
-              <line
-                key={`gx-${i}`}
-                x1={(i + 1) * 5}
-                y1={0}
-                x2={(i + 1) * 5}
-                y2={cardH}
-                stroke="#6366F1"
-                strokeWidth={0.15}
-              />
-            ))}
-            {Array.from({ length: Math.floor(cardH / 5) }).map((_, i) => (
-              <line
-                key={`gy-${i}`}
-                x1={0}
-                y1={(i + 1) * 5}
-                x2={cardW}
-                y2={(i + 1) * 5}
-                stroke="#6366F1"
-                strokeWidth={0.15}
-              />
-            ))}
-            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
-            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} stroke="#EC4899" strokeWidth={0.2} strokeDasharray="1 1" />
-          </g>
-        )}
-
-        {showGuidelines && (
-          <g
+        {showSafeArea && (
+          <rect
             data-editor-only="true"
             pointerEvents="none"
+            x={2}
+            y={2}
+            width={cardW - 4}
+            height={cardH - 4}
+            fill="none"
             stroke="#0EA5E9"
             strokeWidth={0.1}
             strokeDasharray="1.5 1"
-            opacity={0.45}
-          >
-            <line x1={cardW / 2} y1={0} x2={cardW / 2} y2={cardH} />
-            <line x1={0} y1={cardH / 2} x2={cardW} y2={cardH / 2} />
-            <line x1={2} y1={0} x2={2} y2={cardH} />
-            <line x1={cardW - 2} y1={0} x2={cardW - 2} y2={cardH} />
-            <line x1={0} y1={2} x2={cardW} y2={2} />
-            <line x1={0} y1={cardH - 2} x2={cardW} y2={cardH - 2} />
-          </g>
+            opacity={0.7}
+          />
         )}
 
         {showAlignmentGuides && (
@@ -1066,13 +1067,28 @@ export const SVGCardRenderer = React.memo(function SVGCardRenderer({
               height={element.height + 0.9}
               fill="none"
               stroke="#0EA5E9"
-              strokeWidth={0.4}
+              strokeWidth={0.2}
               strokeDasharray="1 0.6"
             />
           </g>
         ))}
       {selectedEl && (
         <g data-editor-only="true">{renderSelectionOverlay(selectedEl)}</g>
+      )}
+      {selectionMarquee && (
+        <rect
+          data-editor-only="true"
+          x={selectionMarquee.x}
+          y={selectionMarquee.y}
+          width={selectionMarquee.width}
+          height={selectionMarquee.height}
+          fill="#3B82F6"
+          fillOpacity={0.12}
+          stroke="#2563EB"
+          strokeWidth={0.2}
+          strokeDasharray="1 0.6"
+          pointerEvents="none"
+        />
       )}
     </svg>
   );

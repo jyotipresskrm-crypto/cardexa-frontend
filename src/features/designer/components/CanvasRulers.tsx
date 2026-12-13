@@ -9,16 +9,24 @@ export function CanvasRuler({
   cardLength,
   length,
   unit,
+  originOffsetPx = 0,
 }: {
   axis: 'horizontal' | 'vertical';
   cardLength: number;
   length: number;
   unit: RulerUnit;
+  originOffsetPx?: number;
 }) {
   const step = unit === 'mm' ? 1 : 1.27;
   const labelInterval = unit === 'mm' ? 5 : 6.35;
   const ticksPerLabel = Math.round(labelInterval / step);
-  const count = Math.floor(cardLength / step);
+  const firstIndex = Math.floor(
+    (-(originOffsetPx * cardLength) / length) / step
+  );
+  const lastIndex = Math.ceil(
+    (cardLength - originOffsetPx * (cardLength / length)) / step
+  );
+  const count = Math.max(0, lastIndex - firstIndex);
 
   return (
     <div
@@ -32,9 +40,11 @@ export function CanvasRuler({
           : { height: length }
       }
     >
-      {Array.from({ length: count + 1 }, (_, index) => {
+      {Array.from({ length: count + 1 }, (_, tickIndex) => {
+        const index = firstIndex + tickIndex;
         const positionMm = index * step;
-        const offset = (positionMm / cardLength) * length;
+        const offset =
+          originOffsetPx + (positionMm / cardLength) * length;
         const showLabel = index % ticksPerLabel === 0;
         const label =
           unit === 'mm'

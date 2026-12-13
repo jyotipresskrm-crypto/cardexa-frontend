@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { CardOrientation, DesignerElement } from '@/types';
+import { MAX_CANVAS_ZOOM } from '../constants/canvas';
 
 export function useDesignerShortcuts({
   alignSelected,
@@ -10,7 +11,7 @@ export function useDesignerShortcuts({
   onChangeSide,
   onChangeOrientation,
   toggleGrid,
-  toggleGuidelines,
+  toggleSafeArea,
   toggleAlignmentGuides,
   toggleRulers,
   toggleSnap,
@@ -20,6 +21,7 @@ export function useDesignerShortcuts({
   save,
   exportSVG,
   setZoom,
+  fitToPage,
   handleUndo,
   handleRedo,
   duplicateSelected,
@@ -39,7 +41,7 @@ export function useDesignerShortcuts({
   onChangeSide: (side: 'front' | 'back') => void;
   onChangeOrientation: (orientation: CardOrientation) => void;
   toggleGrid: () => void;
-  toggleGuidelines: () => void;
+  toggleSafeArea: () => void;
   toggleAlignmentGuides: () => void;
   toggleRulers: () => void;
   toggleSnap: () => void;
@@ -49,6 +51,7 @@ export function useDesignerShortcuts({
   save: () => void;
   exportSVG: () => void;
   setZoom: (update: (zoom: number) => number) => void;
+  fitToPage: () => void;
   handleUndo: () => void;
   handleRedo: () => void;
   duplicateSelected: () => void;
@@ -178,7 +181,7 @@ export function useDesignerShortcuts({
 
       if (key === 'g' && !modifier && !e.altKey) {
         e.preventDefault();
-        if (e.shiftKey) toggleGuidelines();
+        if (e.shiftKey) toggleSafeArea();
         else toggleGrid();
         return;
       }
@@ -212,6 +215,11 @@ export function useDesignerShortcuts({
         toggleSnapToObjects();
         return;
       }
+      if (key === 'f4' && !modifier && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        fitToPage();
+        return;
+      }
       if (key === 'f' && !modifier && !e.altKey) {
         e.preventDefault();
         toggleFullscreen();
@@ -240,7 +248,7 @@ export function useDesignerShortcuts({
       }
       if (key === '+' || key === '=') {
         e.preventDefault();
-        setZoom((zoom) => Math.min(500, zoom + 10));
+        setZoom((zoom) => Math.min(MAX_CANVAS_ZOOM, zoom + 10));
         return;
       }
       if (key === '-' || key === '_') {
@@ -296,7 +304,7 @@ export function useDesignerShortcuts({
     onChangeSide,
     onChangeOrientation,
     toggleGrid,
-    toggleGuidelines,
+    toggleSafeArea,
     toggleAlignmentGuides,
     toggleRulers,
     toggleSnap,
@@ -306,6 +314,7 @@ export function useDesignerShortcuts({
     save,
     exportSVG,
     setZoom,
+    fitToPage,
     handleUndo,
     handleRedo,
     duplicateSelected,

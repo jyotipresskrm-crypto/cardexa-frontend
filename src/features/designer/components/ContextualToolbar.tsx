@@ -14,22 +14,31 @@ import {
   ClipboardPaste,
   Copy,
   CopyPlus,
+  Download,
   Italic,
   Lock,
   MoveHorizontal,
   MoveVertical,
   MousePointerClick,
+  RectangleHorizontal,
+  RectangleVertical,
+  Redo2,
   RotateCw,
   Scissors,
+  Save,
   Trash2,
+  Undo2,
   Unlock,
 } from 'lucide-react';
-import { DesignerElement } from '@/types';
+import { CardOrientation, DesignerElement } from '@/types';
 import { Button, Card } from '@/components/ui/Primitives';
 import { FONT_FAMILIES } from '../constants/designerPresets';
 import { RulerUnit } from './CanvasRulers';
 
 const MM_PER_INCH = 25.4;
+const MM_PER_POINT = MM_PER_INCH / 72;
+const MIN_FONT_SIZE_PT = 4.3;
+const MAX_FONT_SIZE_PT = 51;
 
 function displayMeasurement(mm: number, unit: RulerUnit): number {
   return unit === 'in' ? Number((mm / MM_PER_INCH).toFixed(3)) : mm;
@@ -42,8 +51,24 @@ function parseMeasurement(value: string, unit: RulerUnit): number {
     : measurement;
 }
 
+function millimetersToPoints(mm: number): number {
+  return Number((mm / MM_PER_POINT).toFixed(1));
+}
+
+function pointsToMillimeters(points: number): number {
+  return Number((points * MM_PER_POINT).toFixed(2));
+}
+
 interface ContextualToolbarProps {
   selectedEl: DesignerElement | null;
+  orientation: CardOrientation;
+  onChangeOrientation: (orientation: CardOrientation) => void;
+  onExportSVG: () => void;
+  onSave: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   rulerUnit: RulerUnit;
   onChangeRulerUnit: (unit: RulerUnit) => void;
   canPaste: boolean;
@@ -70,6 +95,14 @@ interface ContextualToolbarProps {
 
 export function ContextualToolbar({
   selectedEl,
+  orientation,
+  onChangeOrientation,
+  onExportSVG,
+  onSave,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   rulerUnit,
   onChangeRulerUnit,
   canPaste,
@@ -85,6 +118,88 @@ export function ContextualToolbar({
   selectedElementCount,
   alignMultiple,
 }: ContextualToolbarProps) {
+  const orientationActions = (
+    <div
+      role="group"
+      aria-label="Card orientation"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 p-0.5"
+    >
+      <Button
+        size="xs"
+        variant={orientation === 'horizontal' ? 'secondary' : 'outline'}
+        onClick={() => onChangeOrientation('horizontal')}
+        title="Horizontal orientation (H)"
+        aria-label="Horizontal orientation"
+        aria-pressed={orientation === 'horizontal'}
+        aria-keyshortcuts="H"
+      >
+        <RectangleHorizontal className="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        size="xs"
+        variant={orientation === 'vertical' ? 'secondary' : 'outline'}
+        onClick={() => onChangeOrientation('vertical')}
+        title="Vertical orientation (V)"
+        aria-label="Vertical orientation"
+        aria-pressed={orientation === 'vertical'}
+        aria-keyshortcuts="V"
+      >
+        <RectangleVertical className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+  const designActions = (
+    <>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={onExportSVG}
+        title="Download design (Ctrl+E)"
+        aria-label="Download design"
+        aria-keyshortcuts="Control+E"
+      >
+        <Download className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Download Design</span>
+      </Button>
+      <Button
+        size="xs"
+        variant="primary"
+        onClick={onSave}
+        title="Save design (Ctrl+S)"
+        aria-label="Save design"
+        aria-keyshortcuts="Control+S"
+      >
+        <Save className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Save Design</span>
+      </Button>
+    </>
+  );
+  const historyActions = (
+    <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 p-0.5">
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={onUndo}
+        disabled={!canUndo}
+        title="Undo (Ctrl+Z)"
+        aria-label="Undo"
+        aria-keyshortcuts="Control+Z"
+      >
+        <Undo2 className="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={onRedo}
+        disabled={!canRedo}
+        title="Redo (Ctrl+Y)"
+        aria-label="Redo"
+        aria-keyshortcuts="Control+Y Control+Shift+Z"
+      >
+        <Redo2 className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
   const clipboardActions = (
     <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 p-0.5">
       <Button
@@ -133,6 +248,82 @@ export function ContextualToolbar({
       </Button>
     </div>
   );
+  const multiAlignActions = (
+    <div
+      role="group"
+      aria-label="Align selected objects"
+      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 p-1"
+    >
+      <div
+        role="group"
+        aria-label="Horizontal alignment"
+        className="inline-flex items-center gap-0.5 rounded-md bg-slate-50 px-1"
+      >
+        <span className="text-[9px] font-semibold text-slate-500">Horizontal</span>
+        <button
+          type="button"
+          onClick={() => alignMultiple('left')}
+          title="Align selected objects left"
+          aria-label="Align selected objects left"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignLeft className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+        <button
+          type="button"
+          onClick={() => alignMultiple('centerX')}
+          title="Center selected objects horizontally"
+          aria-label="Center selected objects horizontally"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignCenter className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+        <button
+          type="button"
+          onClick={() => alignMultiple('right')}
+          title="Align selected objects right"
+          aria-label="Align selected objects right"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignRight className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+      </div>
+      <div
+        role="group"
+        aria-label="Vertical alignment"
+        className="inline-flex items-center gap-0.5 rounded-md bg-slate-50 px-1"
+      >
+        <span className="text-[9px] font-semibold text-slate-500">Vertical</span>
+        <button
+          type="button"
+          onClick={() => alignMultiple('top')}
+          title="Align selected objects top"
+          aria-label="Align selected objects top"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignStartVertical className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+        <button
+          type="button"
+          onClick={() => alignMultiple('centerY')}
+          title="Center selected objects vertically"
+          aria-label="Center selected objects vertically"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignCenterVertical className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+        <button
+          type="button"
+          onClick={() => alignMultiple('bottom')}
+          title="Align selected objects bottom"
+          aria-label="Align selected objects bottom"
+          className="rounded p-1 hover:bg-white"
+        >
+          <AlignEndVertical className="h-3.5 w-3.5 text-slate-600" />
+        </button>
+      </div>
+    </div>
+  );
   const rulerUnitSelect = (
     <select
       aria-label="Ruler unit"
@@ -145,12 +336,46 @@ export function ContextualToolbar({
       <option value="in">in</option>
     </select>
   );
+  const selectedFontSizePt = selectedEl
+    ? millimetersToPoints(selectedEl.fontSize || 3.2)
+    : 0;
+  const [fontSizeInput, setFontSizeInput] = React.useState(
+    selectedFontSizePt.toFixed(1)
+  );
+
+  React.useEffect(() => {
+    setFontSizeInput(selectedFontSizePt.toFixed(1));
+  }, [selectedEl?.id, selectedFontSizePt]);
+
+  const commitFontSize = () => {
+    if (!selectedEl || !fontSizeInput.trim()) {
+      setFontSizeInput(selectedFontSizePt.toFixed(1));
+      return;
+    }
+
+    const parsedFontSize = Number(fontSizeInput);
+    if (!Number.isFinite(parsedFontSize)) {
+      setFontSizeInput(selectedFontSizePt.toFixed(1));
+      return;
+    }
+
+    const clampedFontSize = Math.min(
+      MAX_FONT_SIZE_PT,
+      Math.max(MIN_FONT_SIZE_PT, parsedFontSize)
+    );
+    setFontSizeInput(clampedFontSize.toFixed(1));
+    updateElement(selectedEl.id, {
+      fontSize: pointsToMillimeters(clampedFontSize),
+    });
+  };
 
   return (
-    <Card className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto border-brand-100 bg-white px-3.5 py-2">
+    <Card className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden border-brand-100 bg-white px-3.5 py-2">
       {selectedEl ? (
         <>
-          <div className="flex w-max min-w-max flex-nowrap items-center gap-2">
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <div className="flex w-max min-w-max flex-nowrap items-center gap-2">
+              {orientationActions}
             <div
               className="flex shrink-0 items-center gap-1.5 border-r border-slate-200 pr-2"
               title={`Size & Position (${rulerUnit})`}
@@ -295,11 +520,8 @@ export function ContextualToolbar({
                     aria-label="Decrease font size"
                     onClick={() =>
                       updateElement(selectedEl.id, {
-                        fontSize: Math.max(
-                          1.5,
-                          Number(
-                            ((selectedEl.fontSize || 3.2) - 0.4).toFixed(1)
-                          )
+                        fontSize: pointsToMillimeters(
+                          Math.max(MIN_FONT_SIZE_PT, selectedFontSizePt - 0.5)
                         ),
                       })
                     }
@@ -307,19 +529,32 @@ export function ContextualToolbar({
                   >
                     −
                   </button>
-                  <span className="px-2 text-xs font-semibold text-slate-800">
-                    {(selectedEl.fontSize || 3.2).toFixed(1)}
-                  </span>
+                  <input
+                    type="number"
+                    aria-label="Font size (pt)"
+                    min={MIN_FONT_SIZE_PT}
+                    max={MAX_FONT_SIZE_PT}
+                    step={0.5}
+                    value={fontSizeInput}
+                    onChange={(e) => setFontSizeInput(e.target.value)}
+                    onBlur={commitFontSize}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-12 border-0 bg-transparent px-1 text-center text-xs font-semibold text-slate-800 outline-none"
+                  />
+                  <span className="pr-1 text-xs text-slate-600">pt</span>
                   <button
                     type="button"
                     aria-label="Increase font size"
                     onClick={() =>
                       updateElement(selectedEl.id, {
-                        fontSize: Math.min(
-                          18,
-                          Number(
-                            ((selectedEl.fontSize || 3.2) + 0.4).toFixed(1)
-                          )
+                        fontSize: pointsToMillimeters(
+                          Math.min(MAX_FONT_SIZE_PT, selectedFontSizePt + 0.5)
                         ),
                       })
                     }
@@ -368,6 +603,35 @@ export function ContextualToolbar({
                 >
                   <Italic className="h-3.5 w-3.5" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateElement(selectedEl.id, {
+                      textTransform:
+                        selectedEl.textTransform === 'uppercase'
+                          ? 'none'
+                          : 'uppercase',
+                    })
+                  }
+                  className={`rounded-lg border px-1.5 py-1 text-[11px] font-bold ${
+                    selectedEl.textTransform === 'uppercase'
+                      ? 'border-brand-500 bg-brand-50 text-brand-700'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                  title={
+                    selectedEl.textTransform === 'uppercase'
+                      ? 'Restore original text case'
+                      : 'Convert text to uppercase'
+                  }
+                  aria-label={
+                    selectedEl.textTransform === 'uppercase'
+                      ? 'Restore original text case'
+                      : 'Convert text to uppercase'
+                  }
+                  aria-pressed={selectedEl.textTransform === 'uppercase'}
+                >
+                  {selectedEl.textTransform === 'uppercase' ? 'AA' : 'Aa'}
+                </button>
 
                 {/* Text Color */}
                 <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs cursor-pointer">
@@ -414,6 +678,7 @@ export function ContextualToolbar({
               </label>
             )}
 
+            {historyActions}
             {clipboardActions}
 
             {/* Quick Align */}
@@ -479,71 +744,7 @@ export function ContextualToolbar({
                 <AlignEndVertical className="h-3.5 w-3.5 text-slate-600" />
               </button>
             </div>
-            <div
-              role="group"
-              aria-label="Align selected objects"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => alignMultiple('left')}
-                disabled={selectedElementCount < 2}
-                title="Align selected objects left"
-                aria-label="Align selected objects left"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignLeft className="h-3.5 w-3.5 text-slate-600" />
-              </button>
-              <button
-                type="button"
-                onClick={() => alignMultiple('centerX')}
-                disabled={selectedElementCount < 2}
-                title="Center selected objects horizontally"
-                aria-label="Center selected objects horizontally"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignCenter className="h-3.5 w-3.5 text-slate-600" />
-              </button>
-              <button
-                type="button"
-                onClick={() => alignMultiple('right')}
-                disabled={selectedElementCount < 2}
-                title="Align selected objects right"
-                aria-label="Align selected objects right"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignRight className="h-3.5 w-3.5 text-slate-600" />
-              </button>
-              <button
-                type="button"
-                onClick={() => alignMultiple('top')}
-                disabled={selectedElementCount < 2}
-                title="Align selected objects top"
-                aria-label="Align selected objects top"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignStartVertical className="h-3.5 w-3.5 text-slate-600" />
-              </button>
-              <button
-                type="button"
-                onClick={() => alignMultiple('centerY')}
-                disabled={selectedElementCount < 2}
-                title="Center selected objects vertically"
-                aria-label="Center selected objects vertically"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignCenterVertical className="h-3.5 w-3.5 text-slate-600" />
-              </button>
-              <button
-                type="button"
-                onClick={() => alignMultiple('bottom')}
-                disabled={selectedElementCount < 2}
-                title="Align selected objects bottom"
-                aria-label="Align selected objects bottom"
-                className="rounded p-1 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <AlignEndVertical className="h-3.5 w-3.5 text-slate-600" />
-              </button>
+            {selectedElementCount > 1 && multiAlignActions}
             </div>
           </div>
 
@@ -576,6 +777,11 @@ export function ContextualToolbar({
                 updateElement(selectedEl.id, { locked: !selectedEl.locked })
               }
               title="Toggle lock (Ctrl+L)"
+              aria-label={
+                selectedEl.locked
+                  ? 'Unlock selected element'
+                  : 'Lock selected element'
+              }
               aria-keyshortcuts="Control+L"
             >
               {selectedEl.locked ? (
@@ -583,7 +789,9 @@ export function ContextualToolbar({
               ) : (
                 <Unlock className="h-3.5 w-3.5" />
               )}
-              {selectedEl.locked ? 'Locked' : 'Lock'}
+              <span className="hidden sm:inline">
+                {selectedEl.locked ? 'Locked' : 'Lock'}
+              </span>
             </Button>
             <Button
               size="xs"
@@ -596,20 +804,42 @@ export function ContextualToolbar({
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
+            {designActions}
           </div>
         </>
-      ) : (
-        <div className="flex w-max min-w-max items-center gap-2 whitespace-nowrap text-xs text-slate-500">
-          {clipboardActions}
-          {rulerUnitSelect}
-          <div className="flex items-center gap-2">
-            <MousePointerClick className="h-4 w-4 text-brand-500" />
-            <span>
-              <strong>Tip:</strong> Click any text, photo, logo, or shape on the
-              card to resize with the white corner/edge arrows, rotate, or
-              change colors.
+      ) : selectedElementCount > 1 ? (
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <div className="flex w-max min-w-max items-center gap-2 whitespace-nowrap">
+            {orientationActions}
+            {multiAlignActions}
+            {historyActions}
+            {rulerUnitSelect}
+            <span className="text-xs text-slate-500">
+              {selectedElementCount} objects selected
             </span>
           </div>
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <div className="flex w-max min-w-max items-center gap-2 whitespace-nowrap text-xs text-slate-500">
+            {orientationActions}
+            {historyActions}
+            {clipboardActions}
+            {rulerUnitSelect}
+            <div className="flex items-center gap-2">
+              <MousePointerClick className="h-4 w-4 text-brand-500" />
+              <span>
+                <strong>Tip:</strong> Click any text, photo, logo, or shape on
+                the card to resize with the white corner/edge arrows, rotate,
+                or change colors.
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+      {!selectedEl && (
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {designActions}
         </div>
       )}
     </Card>
