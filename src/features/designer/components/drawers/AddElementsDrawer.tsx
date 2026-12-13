@@ -112,7 +112,7 @@ export function AddElementsDrawer({ cardW, addElement }: AddElementsDrawerProps)
 
   return (
     <>
-      <div>
+      <div className="w-full">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
           1-Click Text
         </p>
@@ -169,11 +169,11 @@ export function AddElementsDrawer({ cardW, addElement }: AddElementsDrawerProps)
         </div>
       </div>
 
-      <div>
+      <div className="w-full">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
           Shapes & Graphics
         </p>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-1.5">
           {shapeTools.map((tool) => {
             const Icon = tool.icon;
             return (
@@ -181,10 +181,12 @@ export function AddElementsDrawer({ cardW, addElement }: AddElementsDrawerProps)
                 key={tool.label}
                 type="button"
                 onClick={tool.run}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-[11px] font-medium text-slate-700 hover:border-brand-400 hover:bg-brand-50/40 transition"
+                className="flex w-full items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-[11px] font-medium text-slate-700 hover:border-brand-400 hover:bg-brand-50/40 transition"
               >
                 <Icon className="h-3.5 w-3.5 text-brand-600 shrink-0" />
-                <span className="truncate">{tool.label}</span>
+                <span className="min-w-0 break-words leading-tight">
+                  {tool.label}
+                </span>
               </button>
             );
           })}

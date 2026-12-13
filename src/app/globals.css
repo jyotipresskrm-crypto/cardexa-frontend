@@ -72,6 +72,21 @@
   animation: cardFlipFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.designer-studio-grid {
+  --designer-left-panel-width: 190px;
+  --designer-right-panel-width: 250px;
+}
+
+@media (min-width: 1280px) {
+  .designer-studio-grid {
+    grid-template-columns:
+      minmax(190px, var(--designer-left-panel-width)) 8px
+      minmax(360px, 1fr) 8px
+      minmax(250px, var(--designer-right-panel-width)) 44px;
+    column-gap: 8px;
+  }
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

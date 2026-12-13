@@ -214,6 +214,7 @@ export interface BackgroundGradient {
   from: string;
   to: string;
   angle: number;
+  stops?: string[];
 }
 
 export interface CardSideDesign {

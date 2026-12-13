@@ -33,25 +33,46 @@ type PointerAction =
       centerY: number;
     };
 
+function findNearestSnap(
+  positions: number[],
+  targets: number[]
+): { offset: number; position: number } | null {
+  let nearest: { offset: number; position: number } | null = null;
+  for (const position of positions) {
+    for (const target of targets) {
+      const offset = target - position;
+      if (
+        Math.abs(offset) <= 1.2 &&
+        (!nearest || Math.abs(offset) < Math.abs(nearest.offset))
+      ) {
+        nearest = { offset, position: target };
+      }
+    }
+  }
+  return nearest;
+}
+
 export function useCanvasPointer({
   cardW,
   cardH,
   sideDesign,
   snapEnabled,
+  snapToObjectsEnabled,
   updateElement,
-  setSelectedElId,
+  selectElement,
   pushHistorySnapshot,
 }: {
   cardW: number;
   cardH: number;
   sideDesign: CardSideDesign;
   snapEnabled: boolean;
+  snapToObjectsEnabled: boolean;
   updateElement: (
     id: string,
     patch: Partial<DesignerElement>,
     skipHistory?: boolean
   ) => void;
-  setSelectedElId: (id: string | null) => void;
+  selectElement: (id: string | null, additive?: boolean) => void;
   pushHistorySnapshot: () => void;
 }) {
   const svgWrapRef = useRef<HTMLDivElement | null>(null);
@@ -78,7 +99,8 @@ export function useCanvasPointer({
 
   const onElementPointerDown = useCallback(
     (e: React.PointerEvent<SVGGElement>, el: DesignerElement) => {
-      setSelectedElId(el.id);
+      selectElement(el.id, e.shiftKey);
+      if (e.shiftKey) return;
       if (el.locked) return;
       pushHistorySnapshot();
       pointerActionRef.current = {
@@ -90,7 +112,7 @@ export function useCanvasPointer({
         origY: el.y,
       };
     },
-    [pushHistorySnapshot, setSelectedElId]
+    [pushHistorySnapshot, selectElement]
   );
 
   const onResizePointerDown = useCallback(
@@ -100,7 +122,7 @@ export function useCanvasPointer({
       handle: ResizeHandleType
     ) => {
       if (el.locked) return;
-      setSelectedElId(el.id);
+      selectElement(el.id);
       pushHistorySnapshot();
 
       if (handle === 'rotate') {
@@ -134,7 +156,7 @@ export function useCanvasPointer({
         elType: el.type,
       };
     },
-    [cardH, cardW, pushHistorySnapshot, setSelectedElId]
+    [cardH, cardW, pushHistorySnapshot, selectElement]
   );
 
   const applyPointerMove = (
@@ -184,6 +206,40 @@ export function useCanvasPointer({
           guideY = cardH / 2;
         }
       }
+
+      if (snapToObjectsEnabled && el) {
+        const targetElements = sideDesign.elements.filter(
+          (item) => item.id !== el.id && item.visible
+        );
+        const targetX = targetElements.flatMap((item) => [
+          item.x,
+          item.x + item.width / 2,
+          item.x + item.width,
+        ]);
+        const targetY = targetElements.flatMap((item) => [
+          item.y,
+          item.y + item.height / 2,
+          item.y + item.height,
+        ]);
+        const xSnap = findNearestSnap(
+          [nextX, nextX + el.width / 2, nextX + el.width],
+          targetX
+        );
+        const ySnap = findNearestSnap(
+          [nextY, nextY + el.height / 2, nextY + el.height],
+          targetY
+        );
+
+        if (xSnap) {
+          nextX = Number((nextX + xSnap.offset).toFixed(1));
+          guideX = xSnap.position;
+        }
+        if (ySnap) {
+          nextY = Number((nextY + ySnap.offset).toFixed(1));
+          guideY = ySnap.position;
+        }
+      }
+
       setSnapGuides({ x: guideX, y: guideY });
       updateElement(action.elementId, { x: nextX, y: nextY }, true);
       return;

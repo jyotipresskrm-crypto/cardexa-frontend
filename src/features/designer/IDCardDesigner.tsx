@@ -1,13 +1,22 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   CardOrientation,
   DesignerElement,
   DesignerElementType,
+  IDCardTemplate,
   WatermarkConfig,
 } from '@/types';
 import { CR80 } from '@/constants';
+import { generateId } from '@/lib/utils';
 import { useTemplateStore } from '@/stores/useTemplateStore';
 import { useSchoolStore } from '@/stores/useSchoolStore';
 import { useStudentStore } from '@/stores/useStudentStore';
@@ -23,6 +32,29 @@ import { ContextualToolbar } from './components/ContextualToolbar';
 import { LeftToolDrawer } from './components/LeftToolDrawer';
 import { DesignerCanvas } from './components/DesignerCanvas';
 import { InspectorPanel } from './components/InspectorPanel';
+import { QuickColorsPanel } from './components/QuickColorsPanel';
+import { RulerUnit } from './components/CanvasRulers';
+import {
+  formatColorWithOpacity,
+  normalizeHex,
+  parseCssColor,
+} from './utils/colorUtils';
+
+const MIN_LEFT_PANEL_WIDTH = 190;
+const MIN_RIGHT_PANEL_WIDTH = 250;
+const MIN_CANVAS_PANEL_WIDTH = 360;
+const RESIZE_HANDLE_WIDTH = 8;
+const STUDIO_GRID_GAP = 8;
+const QUICK_COLORS_PANEL_WIDTH = 44;
+const GRID_FIXED_WIDTH =
+  2 * RESIZE_HANDLE_WIDTH +
+  5 * STUDIO_GRID_GAP +
+  QUICK_COLORS_PANEL_WIDTH;
+
+type StudioGridStyle = React.CSSProperties & {
+  '--designer-left-panel-width': string;
+  '--designer-right-panel-width': string;
+};
 
 export function IDCardDesigner({
   initialTemplateId,
@@ -50,31 +82,271 @@ export function IDCardDesigner({
     commitDraft,
     handleUndo,
     handleRedo,
+    openTemplate,
     switchTemplate,
     updateSideDesign,
     updateElement,
     updateWatermark,
   } = useDesignerHistory({ templates, initialTemplateId });
 
-  const [hexDraft, setHexDraft] = useState('');
-  useEffect(() => {
-    setHexDraft('');
-  }, [selectedElId, side]);
+  const [selectedElIds, setSelectedElIds] = useState<string[]>(() =>
+    selectedElId ? [selectedElId] : []
+  );
+  const selectElement = useCallback(
+    (id: string | null, additive = false) => {
+      if (!id) {
+        setSelectedElIds([]);
+        setSelectedElId(null);
+        return;
+      }
 
+      if (!additive) {
+        setSelectedElIds([id]);
+        setSelectedElId(id);
+        return;
+      }
+
+      const alreadySelected = selectedElIds.includes(id);
+      const next = alreadySelected
+        ? selectedElIds.filter((selectedId) => selectedId !== id)
+        : [...selectedElIds, id];
+      setSelectedElIds(next);
+      if (alreadySelected && selectedElId === id) {
+        setSelectedElId(next[next.length - 1] || null);
+      } else {
+        setSelectedElId(id);
+      }
+    },
+    [selectedElId, selectedElIds, setSelectedElId]
+  );
   const [leftTab, setLeftTab] = useState<LeftToolTab>('add');
   const [showGrid, setShowGrid] = useState(true);
+  const [showGuidelines, setShowGuidelines] = useState(false);
+  const [showAlignmentGuides, setShowAlignmentGuides] = useState(false);
+  const [showRulers, setShowRulers] = useState(true);
+  const [rulerUnit, setRulerUnit] = useState<RulerUnit>('mm');
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [snapToObjectsEnabled, setSnapToObjectsEnabled] = useState(true);
+  const [clipboardElement, setClipboardElement] =
+    useState<DesignerElement | null>(null);
   const [showRawPlaceholders, setShowRawPlaceholders] = useState(false);
   const [zoom, setZoom] = useState(145);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [leftPanelWidth, setLeftPanelWidth] = useState(
+    MIN_LEFT_PANEL_WIDTH
+  );
+  const [rightPanelWidth, setRightPanelWidth] = useState(
+    MIN_RIGHT_PANEL_WIDTH
+  );
+  const [resizingPanel, setResizingPanel] = useState<'left' | 'right' | null>(
+    null
+  );
   const [previewSchoolId, setPreviewSchoolId] = useState(
     lockedSchoolId || schools[0]?.id || ''
   );
+  const studioGridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isFullscreen]);
 
   const svgFileInputRef = useRef<HTMLInputElement | null>(null);
   const imageFileInputRef = useRef<HTMLInputElement | null>(null);
   const bgFileInputRef = useRef<HTMLInputElement | null>(null);
   const wmFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const getMaxPanelWidth = (panel: 'left' | 'right') => {
+    const gridWidth = studioGridRef.current?.getBoundingClientRect().width ?? 0;
+    const minWidth =
+      panel === 'left' ? MIN_LEFT_PANEL_WIDTH : MIN_RIGHT_PANEL_WIDTH;
+    const otherPanelWidth =
+      panel === 'left' ? rightPanelWidth : leftPanelWidth;
+
+    return Math.max(
+      minWidth,
+      gridWidth -
+        GRID_FIXED_WIDTH -
+        MIN_CANVAS_PANEL_WIDTH -
+        otherPanelWidth
+    );
+  };
+
+  const startPanelResize = (
+    panel: 'left' | 'right',
+    event: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setResizingPanel(panel);
+  };
+
+  const resizePanelAtPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizingPanel || !studioGridRef.current) return;
+
+    const bounds = studioGridRef.current.getBoundingClientRect();
+    const maxWidth = getMaxPanelWidth(resizingPanel);
+
+    if (resizingPanel === 'left') {
+      const nextWidth =
+        event.clientX -
+        bounds.left -
+        STUDIO_GRID_GAP -
+        RESIZE_HANDLE_WIDTH / 2;
+      setLeftPanelWidth(
+        Math.min(maxWidth, Math.max(MIN_LEFT_PANEL_WIDTH, nextWidth))
+      );
+      return;
+    }
+
+    const nextWidth =
+      bounds.right -
+      event.clientX -
+      STUDIO_GRID_GAP -
+      RESIZE_HANDLE_WIDTH / 2;
+    setRightPanelWidth(
+      Math.min(maxWidth, Math.max(MIN_RIGHT_PANEL_WIDTH, nextWidth))
+    );
+  };
+
+  const resizePanelWithKeyboard = (
+    panel: 'left' | 'right',
+    event: React.KeyboardEvent<HTMLDivElement>
+  ) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+
+    const increment = event.shiftKey ? 30 : 10;
+    const delta =
+      panel === 'left'
+        ? event.key === 'ArrowRight'
+          ? increment
+          : -increment
+        : event.key === 'ArrowLeft'
+          ? increment
+          : -increment;
+    const maxWidth = getMaxPanelWidth(panel);
+
+    if (panel === 'left') {
+      setLeftPanelWidth((width) =>
+        Math.min(
+          maxWidth,
+          Math.max(MIN_LEFT_PANEL_WIDTH, width + delta)
+        )
+      );
+    } else {
+      setRightPanelWidth((width) =>
+        Math.min(
+          maxWidth,
+          Math.max(MIN_RIGHT_PANEL_WIDTH, width + delta)
+        )
+      );
+    }
+  };
+
+  const studioGridStyle: StudioGridStyle = {
+    '--designer-left-panel-width': `${leftPanelWidth}px`,
+    '--designer-right-panel-width': `${rightPanelWidth}px`,
+  };
+
+  const renderResizeHandle = (panel: 'left' | 'right') => {
+    const panelWidth =
+      panel === 'left' ? leftPanelWidth : rightPanelWidth;
+    const minWidth =
+      panel === 'left' ? MIN_LEFT_PANEL_WIDTH : MIN_RIGHT_PANEL_WIDTH;
+
+    return (
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={
+          panel === 'left'
+            ? 'Resize left tools panel'
+            : 'Resize right inspector panel'
+        }
+        aria-valuemin={minWidth}
+        aria-valuenow={panelWidth}
+        aria-valuemax={getMaxPanelWidth(panel)}
+        tabIndex={0}
+        onPointerDown={(event) => startPanelResize(panel, event)}
+        onPointerMove={resizePanelAtPointer}
+        onPointerUp={() => setResizingPanel(null)}
+        onPointerCancel={() => setResizingPanel(null)}
+        onKeyDown={(event) => resizePanelWithKeyboard(panel, event)}
+        className={`group hidden self-stretch touch-none select-none cursor-col-resize items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 xl:flex ${
+          resizingPanel === panel ? 'bg-brand-50' : 'bg-transparent'
+        }`}
+      >
+        <span className="h-full w-1 rounded-full bg-slate-300 transition-colors group-hover:bg-brand-500 group-active:bg-brand-600" />
+      </div>
+    );
+  };
+
+  const currentDocumentColors = useMemo(() => {
+    const colorValues = [draft.front, draft.back].flatMap((design) => [
+      design.backgroundColor,
+      design.backgroundGradient?.from,
+      design.backgroundGradient?.to,
+      ...(design.backgroundGradient?.stops || []),
+      ...design.elements.flatMap((element) => [
+        element.fill,
+        element.color,
+        element.stroke,
+      ]),
+    ]);
+
+    return Array.from(
+      new Set(
+        colorValues.flatMap((value) => {
+          if (!value) return [];
+          const validColor =
+            normalizeHex(value) ||
+            (/^rgba?\(/i.test(value.trim()) ? value : null);
+          return validColor ? [parseCssColor(validColor).hex] : [];
+        })
+      )
+    );
+  }, [draft]);
+
+  const [documentColorHistory, setDocumentColorHistory] = useState<
+    Record<string, string[]>
+  >(() => ({ [selectedTemplateId]: currentDocumentColors }));
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDocumentColorHistory((previous) => {
+        const existing = previous[selectedTemplateId] || [];
+        const colors = Array.from(
+          new Set([...existing, ...currentDocumentColors])
+        );
+        if (
+          colors.length === existing.length &&
+          colors.every((color, index) => color === existing[index])
+        ) {
+          return previous;
+        }
+        return { ...previous, [selectedTemplateId]: colors };
+      });
+    }, 350);
+
+    return () => window.clearTimeout(timeout);
+  }, [currentDocumentColors, selectedTemplateId]);
+
+  const documentColors = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...(documentColorHistory[selectedTemplateId] || []),
+          ...currentDocumentColors,
+        ])
+      ),
+    [currentDocumentColors, documentColorHistory, selectedTemplateId]
+  );
 
   const previewSchool = schools.find((s) => s.id === previewSchoolId);
   const previewStudent = previewSchool
@@ -85,6 +357,44 @@ export function IDCardDesigner({
   const sideDesign = side === 'front' ? draft.front : draft.back;
   const selectedEl =
     sideDesign.elements.find((e) => e.id === selectedElId) || null;
+  const selectedElementCount = sideDesign.elements.filter((element) =>
+    selectedElIds.includes(element.id)
+  ).length;
+  const canApplyDocumentColor =
+    selectedEl !== null &&
+    (selectedEl.type === 'text' ||
+      selectedEl.type === 'line' ||
+      ['rect', 'circle', 'triangle', 'star'].includes(selectedEl.type));
+
+  const applyDocumentColor = useCallback(
+    (hex: string) => {
+      if (!selectedEl || !canApplyDocumentColor) return;
+      const currentValue =
+        selectedEl.type === 'text'
+          ? selectedEl.color || '#000000'
+          : selectedEl.type === 'line'
+            ? selectedEl.stroke || '#000000'
+            : selectedEl.fill || '#ffffff';
+      const color = formatColorWithOpacity(
+        hex,
+        parseCssColor(currentValue).opacity
+      );
+      if (!color) {
+        toast('Could not apply document color', { variant: 'error' });
+        return;
+      }
+
+      const patch =
+        selectedEl.type === 'text'
+          ? { color }
+          : selectedEl.type === 'line'
+            ? { stroke: color }
+            : { fill: color };
+      updateElement(selectedEl.id, patch);
+    },
+    [canApplyDocumentColor, selectedEl, toast, updateElement]
+  );
+
   const cardW =
     draft.orientation === 'vertical'
       ? CR80.VERTICAL_WIDTH_MM
@@ -114,8 +424,9 @@ export function IDCardDesigner({
     cardH,
     sideDesign,
     snapEnabled,
+    snapToObjectsEnabled,
     updateElement,
-    setSelectedElId,
+    selectElement,
     pushHistorySnapshot,
   });
 
@@ -177,7 +488,7 @@ export function IDCardDesigner({
     };
 
     updateSideDesign((s) => ({ ...s, elements: [...s.elements, newEl] }));
-    setSelectedElId(id);
+    selectElement(id);
   };
 
   const duplicateSelected = useCallback(() => {
@@ -190,8 +501,8 @@ export function IDCardDesigner({
       y: Math.min(cardH - 4, Number((selectedEl.y + 2.5).toFixed(1))),
     };
     updateSideDesign((s) => ({ ...s, elements: [...s.elements, copy] }));
-    setSelectedElId(copy.id);
-  }, [cardH, cardW, selectedEl, setSelectedElId, updateSideDesign]);
+    selectElement(copy.id);
+  }, [cardH, cardW, selectedEl, selectElement, updateSideDesign]);
 
   const deleteElementById = useCallback(
     (id: string) => {
@@ -199,10 +510,50 @@ export function IDCardDesigner({
         ...s,
         elements: s.elements.filter((el) => el.id !== id),
       }));
-      if (selectedElId === id) setSelectedElId(null);
+      const remainingSelections = selectedElIds.filter(
+        (selectedId) => selectedId !== id
+      );
+      if (remainingSelections.length !== selectedElIds.length) {
+        setSelectedElIds(remainingSelections);
+        if (selectedElId === id) {
+          setSelectedElId(
+            remainingSelections[remainingSelections.length - 1] || null
+          );
+        }
+      }
     },
-    [selectedElId, setSelectedElId, updateSideDesign]
+    [selectedElId, selectedElIds, setSelectedElId, updateSideDesign]
   );
+
+  const copySelected = useCallback(() => {
+    if (selectedEl) setClipboardElement({ ...selectedEl });
+  }, [selectedEl]);
+
+  const cutSelected = useCallback(() => {
+    if (!selectedEl || selectedEl.locked) return;
+    setClipboardElement({ ...selectedEl });
+    deleteElementById(selectedEl.id);
+  }, [deleteElementById, selectedEl]);
+
+  const pasteCopied = useCallback(() => {
+    if (!clipboardElement) return;
+    const copy: DesignerElement = {
+      ...clipboardElement,
+      id: `el-${crypto.randomUUID().slice(0, 8)}`,
+      label: `${clipboardElement.label} Copy`,
+      x: Math.min(cardW - 4, Number((clipboardElement.x + 2.5).toFixed(1))),
+      y: Math.min(cardH - 4, Number((clipboardElement.y + 2.5).toFixed(1))),
+    };
+    updateSideDesign((s) => ({ ...s, elements: [...s.elements, copy] }));
+    setClipboardElement(copy);
+    selectElement(copy.id);
+  }, [
+    cardH,
+    cardW,
+    clipboardElement,
+    selectElement,
+    updateSideDesign,
+  ]);
 
   const moveLayer = (id: string, dir: 'up' | 'down') => {
     updateSideDesign((s) => {
@@ -215,6 +566,20 @@ export function IDCardDesigner({
       next.splice(target, 0, item);
       return { ...s, elements: next };
     });
+  };
+
+  const reorderLayers = (draggedId: string, targetId: string) => {
+    if (draggedId === targetId) return;
+    const visualOrder = [...sideDesign.elements].reverse();
+    const fromIndex = visualOrder.findIndex((element) => element.id === draggedId);
+    const toIndex = visualOrder.findIndex((element) => element.id === targetId);
+    if (fromIndex < 0 || toIndex < 0) return;
+
+    const [draggedElement] = visualOrder.splice(fromIndex, 1);
+    visualOrder.splice(toIndex, 0, draggedElement);
+    const reorderedElements = [...visualOrder].reverse();
+    updateSideDesign((s) => ({ ...s, elements: reorderedElements }));
+    selectElement(draggedId);
   };
 
   const alignSelected = (
@@ -235,14 +600,44 @@ export function IDCardDesigner({
     updateElement(selectedEl.id, patch);
   };
 
-  useDesignerShortcuts({
-    selectedEl,
-    handleUndo,
-    handleRedo,
-    duplicateSelected,
-    deleteElementById,
-    updateElement,
-  });
+  const alignMultiple = (
+    pos: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
+  ) => {
+    const selectedElements = sideDesign.elements.filter((element) =>
+      selectedElIds.includes(element.id)
+    );
+    if (selectedElements.length < 2) return;
+
+    const left = Math.min(...selectedElements.map((element) => element.x));
+    const right = Math.max(
+      ...selectedElements.map((element) => element.x + element.width)
+    );
+    const top = Math.min(...selectedElements.map((element) => element.y));
+    const bottom = Math.max(
+      ...selectedElements.map((element) => element.y + element.height)
+    );
+    const centerX = (left + right) / 2;
+    const centerY = (top + bottom) / 2;
+    const selectedIds = new Set(selectedElements.map((element) => element.id));
+
+    updateSideDesign((design) => ({
+      ...design,
+      elements: design.elements.map((element) => {
+        if (!selectedIds.has(element.id) || element.locked) return element;
+
+        const patch: Partial<DesignerElement> = {};
+        if (pos === 'left') patch.x = left;
+        if (pos === 'centerX')
+          patch.x = Number((centerX - element.width / 2).toFixed(1));
+        if (pos === 'right') patch.x = right - element.width;
+        if (pos === 'top') patch.y = top;
+        if (pos === 'centerY')
+          patch.y = Number((centerY - element.height / 2).toFixed(1));
+        if (pos === 'bottom') patch.y = bottom - element.height;
+        return { ...element, ...patch };
+      }),
+    }));
+  };
 
   const handleFileUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -311,6 +706,7 @@ export function IDCardDesigner({
         from: theme.from,
         to: theme.to,
         angle: 135,
+        stops: theme.stops || [theme.from, theme.to],
       },
     }));
     toast(`Theme Applied: ${theme.name}`, { variant: 'success' });
@@ -318,6 +714,41 @@ export function IDCardDesigner({
 
   const toggleOrientation = (orientation: CardOrientation) => {
     commitDraft((prev) => ({ ...prev, orientation }));
+  };
+
+  const createBlankPage = async (orientation: CardOrientation) => {
+    const blankSide = {
+      backgroundColor: '#FFFFFF',
+      elements: [],
+    };
+    const template: IDCardTemplate = {
+      id: generateId('tpl').toLowerCase(),
+      name: 'Untitled ID Card',
+      category: 'School ID Cards',
+      orientation,
+      hasBackSide: true,
+      accentColor: '#4338CA',
+      front: { ...blankSide, elements: [] },
+      back: { ...blankSide, elements: [] },
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+
+    try {
+      await saveTemplate(template);
+      openTemplate(template);
+      setSelectedElIds([]);
+      setLeftTab('add');
+      toast('Blank page created', {
+        description: `${orientation === 'vertical' ? 'Vertical' : 'Horizontal'} card is ready to design.`,
+        variant: 'success',
+      });
+    } catch (error) {
+      toast('Could not create blank page', {
+        description:
+          error instanceof Error ? error.message : 'Please try again.',
+        variant: 'error',
+      });
+    }
   };
 
   const handleSave = () => {
@@ -331,29 +762,130 @@ export function IDCardDesigner({
     });
   };
 
-  const handleExportSVG = () => {
+  const handleExportSVG = async () => {
     const svgNode = svgWrapRef.current?.querySelector('svg');
-    if (!svgNode) return;
-    const blob = new Blob([svgNode.outerHTML], {
-      type: 'image/svg+xml;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${draft.name.toLowerCase().replace(/\s+/g, '-')}-${side}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast('Vector Design Downloaded', { variant: 'info' });
+    if (!svgNode) {
+      toast('SVG Export Failed', {
+        description: 'The card canvas is not ready yet.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    try {
+      const exportSvg = svgNode.cloneNode(true) as SVGSVGElement;
+      exportSvg
+        .querySelectorAll('[data-editor-only="true"]')
+        .forEach((node) => node.remove());
+      exportSvg.removeAttribute('class');
+      exportSvg.removeAttribute('style');
+      exportSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      exportSvg.setAttribute('version', '1.1');
+      exportSvg.setAttribute('width', `${cardW}mm`);
+      exportSvg.setAttribute('height', `${cardH}mm`);
+      exportSvg.setAttribute('viewBox', `0 0 ${cardW} ${cardH}`);
+      exportSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+      const images = Array.from(exportSvg.querySelectorAll('image'));
+      for (const image of images) {
+        const href =
+          image.getAttribute('href') ||
+          image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        if (!href || /^(data:|#)/i.test(href)) continue;
+
+        const response = await fetch(href);
+        if (!response.ok) {
+          throw new Error(`Could not load an image for export (${response.status}).`);
+        }
+        const imageBlob = await response.blob();
+        const embeddedImage = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not embed an image in the SVG.'));
+          reader.onload = () => {
+            if (typeof reader.result === 'string') resolve(reader.result);
+            else reject(new Error('Could not read an image for SVG export.'));
+          };
+          reader.readAsDataURL(imageBlob);
+        });
+        image.setAttribute('href', embeddedImage);
+        image.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+      }
+
+      const svgMarkup = new XMLSerializer().serializeToString(exportSvg);
+      const blob = new Blob(
+        [`<?xml version="1.0" encoding="UTF-8"?>\n${svgMarkup}`],
+        { type: 'image/svg+xml;charset=utf-8' }
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${draft.name
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-') || 'id-card-design'}-${side}.svg`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('Vector Design Downloaded', {
+        description: 'The SVG is self-contained and sized in millimetres.',
+        variant: 'success',
+      });
+    } catch (error) {
+      toast('SVG Export Failed', {
+        description:
+          error instanceof Error
+            ? error.message
+            : 'Could not create a standalone SVG file.',
+        variant: 'error',
+      });
+    }
   };
+
+  useDesignerShortcuts({
+    selectedEl,
+    side,
+    onChangeSide: (nextSide) => {
+      setSide(nextSide);
+      selectElement(null);
+    },
+    onChangeOrientation: toggleOrientation,
+    toggleGrid: () => setShowGrid((value) => !value),
+    toggleGuidelines: () => setShowGuidelines((value) => !value),
+    toggleAlignmentGuides: () =>
+      setShowAlignmentGuides((value) => !value),
+    toggleRulers: () => setShowRulers((value) => !value),
+    toggleSnap: () => setSnapEnabled((value) => !value),
+    toggleSnapToObjects: () =>
+      setSnapToObjectsEnabled((value) => !value),
+    toggleFullscreen: () => setIsFullscreen((value) => !value),
+    setRulerUnit,
+    save: handleSave,
+    exportSVG: () => {
+      void handleExportSVG();
+    },
+    setZoom,
+    alignSelected,
+    moveLayer,
+    handleUndo,
+    handleRedo,
+    duplicateSelected,
+    copySelected,
+    cutSelected,
+    pasteCopied,
+    canPaste: Boolean(clipboardElement),
+    deleteElementById,
+    updateElement,
+  });
 
   const basePxWidth = draft.orientation === 'vertical' ? 270 : 450;
   const scaledWidth = Math.round((basePxWidth * zoom) / 100);
 
-  return (
+  const workspace = (
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 bg-[#F1F5F9] p-3 sm:p-4 overflow-y-auto flex flex-col gap-3'
+          ? 'fixed inset-0 z-50 bg-[#F1F5F9] p-3 sm:p-4 overflow-hidden flex flex-col gap-3'
           : 'space-y-3'
       }
     >
@@ -391,7 +923,13 @@ export function IDCardDesigner({
         lockedSchoolId={lockedSchoolId}
         selectedTemplateId={selectedTemplateId}
         templates={templates}
-        onSwitchTemplate={switchTemplate}
+        onSwitchTemplate={(templateId) => {
+          switchTemplate(templateId);
+          const nextSelectedId = templates.find(
+            (template) => template.id === templateId
+          )?.front.elements[0]?.id;
+          setSelectedElIds(nextSelectedId ? [nextSelectedId] : []);
+        }}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleUndo}
@@ -399,14 +937,10 @@ export function IDCardDesigner({
         side={side}
         onChangeSide={(nextSide) => {
           setSide(nextSide);
-          setSelectedElId(null);
+          selectElement(null);
         }}
         orientation={draft.orientation}
         onChangeOrientation={toggleOrientation}
-        showGrid={showGrid}
-        onToggleGrid={() => setShowGrid((v) => !v)}
-        snapEnabled={snapEnabled}
-        onToggleSnap={() => setSnapEnabled((v) => !v)}
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => setIsFullscreen((v) => !v)}
         onExportSVG={handleExportSVG}
@@ -415,16 +949,34 @@ export function IDCardDesigner({
 
       <ContextualToolbar
         selectedEl={selectedEl}
+        selectedElementCount={selectedElementCount}
+        rulerUnit={rulerUnit}
+        onChangeRulerUnit={setRulerUnit}
+        canPaste={Boolean(clipboardElement)}
+        selectedElementLocked={Boolean(selectedEl?.locked)}
+        copySelected={copySelected}
+        pasteCopied={pasteCopied}
+        cutSelected={cutSelected}
+        duplicateSelected={duplicateSelected}
         updateElement={updateElement}
         alignSelected={alignSelected}
+        alignMultiple={alignMultiple}
         moveLayer={moveLayer}
-        duplicateSelected={duplicateSelected}
         deleteElementById={deleteElementById}
       />
 
       {/* Main 3-Zone Studio Grid */}
-      <div className="grid gap-3 xl:grid-cols-12 items-start">
+      <div
+        ref={studioGridRef}
+        style={studioGridStyle}
+        className={`designer-studio-grid grid gap-y-2 ${
+          isFullscreen
+            ? 'min-h-0 flex-1 overflow-auto xl:items-stretch'
+            : 'items-start'
+        }`}
+      >
         <LeftToolDrawer
+          isFullscreen={isFullscreen}
           leftTab={leftTab}
           onChangeTab={setLeftTab}
           cardW={cardW}
@@ -432,7 +984,9 @@ export function IDCardDesigner({
           sideDesign={sideDesign}
           watermark={watermark}
           selectedElId={selectedElId}
-          onSelectElement={setSelectedElId}
+          selectedElIds={selectedElIds}
+          onSelectElement={selectElement}
+          reorderLayers={reorderLayers}
           addElement={addElement}
           applyTheme={applyTheme}
           updateSideDesign={updateSideDesign}
@@ -440,11 +994,14 @@ export function IDCardDesigner({
           updateElement={updateElement}
           moveLayer={moveLayer}
           deleteElementById={deleteElementById}
+          onCreateBlankPage={createBlankPage}
           onTriggerSvgUpload={() => svgFileInputRef.current?.click()}
           onTriggerImageUpload={() => imageFileInputRef.current?.click()}
           onTriggerBackgroundUpload={() => bgFileInputRef.current?.click()}
           onTriggerWatermarkUpload={() => wmFileInputRef.current?.click()}
         />
+
+        {renderResizeHandle('left')}
 
         <DesignerCanvas
           lockedSchoolId={lockedSchoolId}
@@ -456,7 +1013,7 @@ export function IDCardDesigner({
           side={side}
           onFlipSide={() => {
             setSide((s) => (s === 'front' ? 'back' : 'front'));
-            setSelectedElId(null);
+            selectElement(null);
           }}
           zoom={zoom}
           onZoomChange={setZoom}
@@ -466,27 +1023,57 @@ export function IDCardDesigner({
           draft={draft}
           previewData={previewData}
           selectedElId={selectedElId}
-          onSelectElement={setSelectedElId}
+          selectedElIds={selectedElIds}
+          documentColors={documentColors}
+          canApplyDocumentColor={canApplyDocumentColor}
+          onApplyDocumentColor={applyDocumentColor}
+          onSelectElement={selectElement}
           onElementPointerDown={onElementPointerDown}
+          onUpdateText={(id, text) => updateElement(id, { text })}
           onResizePointerDown={onResizePointerDown}
           snapGuides={snapGuides}
           showGrid={showGrid}
+          showGuidelines={showGuidelines}
+          showAlignmentGuides={showAlignmentGuides}
+          showRulers={showRulers}
+          onToggleGrid={() => setShowGrid((v) => !v)}
+          onToggleGuidelines={() => setShowGuidelines((v) => !v)}
+          onToggleAlignmentGuides={() =>
+            setShowAlignmentGuides((v) => !v)
+          }
+          onToggleRulers={() => setShowRulers((v) => !v)}
+          rulerUnit={rulerUnit}
+          snapEnabled={snapEnabled}
+          onToggleSnap={() => setSnapEnabled((v) => !v)}
+          snapToObjectsEnabled={snapToObjectsEnabled}
+          onToggleSnapToObjects={() =>
+            setSnapToObjectsEnabled((v) => !v)
+          }
+          isFullscreen={isFullscreen}
           svgWrapRef={svgWrapRef}
           onCanvasPointerMove={onCanvasPointerMove}
           onCanvasPointerUp={onCanvasPointerUp}
         />
 
+        {renderResizeHandle('right')}
+
         <InspectorPanel
           draft={draft}
           selectedEl={selectedEl}
-          hexDraft={hexDraft}
-          setHexDraft={setHexDraft}
+          isFullscreen={isFullscreen}
           onUpdateTemplateName={(name) =>
             commitDraft((d) => ({ ...d, name }))
           }
           updateElement={updateElement}
         />
+        <QuickColorsPanel
+          canApplyColor={canApplyDocumentColor}
+          onApplyColor={applyDocumentColor}
+          isFullscreen={isFullscreen}
+        />
       </div>
     </div>
   );
+
+  return isFullscreen ? createPortal(workspace, document.body) : workspace;
 }

@@ -59,7 +59,12 @@ export function useDesignerHistory({
     (s: CardSideDesign): CardSideDesign => ({
       ...s,
       backgroundGradient: s.backgroundGradient
-        ? { ...s.backgroundGradient }
+        ? {
+            ...s.backgroundGradient,
+            stops: s.backgroundGradient.stops
+              ? [...s.backgroundGradient.stops]
+              : undefined,
+          }
         : undefined,
       backgroundImage: internAsset(s.backgroundImage),
       watermark: s.watermark
@@ -80,7 +85,12 @@ export function useDesignerHistory({
     (s: CardSideDesign): CardSideDesign => ({
       ...s,
       backgroundGradient: s.backgroundGradient
-        ? { ...s.backgroundGradient }
+        ? {
+            ...s.backgroundGradient,
+            stops: s.backgroundGradient.stops
+              ? [...s.backgroundGradient.stops]
+              : undefined,
+          }
         : undefined,
       backgroundImage: resolveAsset(s.backgroundImage),
       watermark: s.watermark
@@ -160,18 +170,24 @@ export function useDesignerHistory({
     });
   }, [dehydrateTemplate, rehydrateTemplate]);
 
-  const switchTemplate = useCallback(
-    (id: string) => {
-      const found = templates.find((t) => t.id === id);
-      if (!found) return;
-      setSelectedTemplateId(id);
-      setDraft(rehydrateTemplate(dehydrateTemplate(found)));
+  const openTemplate = useCallback(
+    (template: IDCardTemplate) => {
+      setSelectedTemplateId(template.id);
+      setDraft(rehydrateTemplate(dehydrateTemplate(template)));
       setHistory([]);
       setFuture([]);
       setSide('front');
-      setSelectedElId(found.front.elements[0]?.id || null);
+      setSelectedElId(template.front.elements[0]?.id || null);
     },
-    [dehydrateTemplate, rehydrateTemplate, templates]
+    [dehydrateTemplate, rehydrateTemplate]
+  );
+
+  const switchTemplate = useCallback(
+    (id: string) => {
+      const found = templates.find((template) => template.id === id);
+      if (found) openTemplate(found);
+    },
+    [openTemplate, templates]
   );
 
   const updateSideDesign = useCallback(
@@ -237,6 +253,7 @@ export function useDesignerHistory({
     commitDraft,
     handleUndo,
     handleRedo,
+    openTemplate,
     switchTemplate,
     updateSideDesign,
     updateElement,

@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
+  GripVertical,
   Lock,
   Trash2,
   Unlock,
@@ -15,8 +16,10 @@ import { DesignerElement } from '@/types';
 interface LayersDrawerProps {
   elements: DesignerElement[];
   selectedElId: string | null;
-  onSelectElement: (id: string) => void;
+  selectedElIds: string[];
+  onSelectElement: (id: string | null, additive?: boolean) => void;
   moveLayer: (id: string, dir: 'up' | 'down') => void;
+  reorderLayers: (draggedId: string, targetId: string) => void;
   updateElement: (
     id: string,
     patch: Partial<DesignerElement>,
@@ -28,11 +31,26 @@ interface LayersDrawerProps {
 export function LayersDrawer({
   elements,
   selectedElId,
+  selectedElIds,
   onSelectElement,
   moveLayer,
+  reorderLayers,
   updateElement,
   deleteElementById,
 }: LayersDrawerProps) {
+  const [draggedLayerId, setDraggedLayerId] = React.useState<string | null>(
+    null
+  );
+  const [dropTargetId, setDropTargetId] = React.useState<string | null>(null);
+  const [previewOrder, setPreviewOrder] = React.useState<string[] | null>(null);
+  const visibleElements = React.useMemo(() => {
+    if (!previewOrder) return [...elements].reverse();
+    const elementById = new Map(elements.map((element) => [element.id, element]));
+    return previewOrder
+      .map((id) => elementById.get(id))
+      .filter((element): element is DesignerElement => Boolean(element));
+  }, [elements, previewOrder]);
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -42,20 +60,71 @@ export function LayersDrawer({
         <span className="text-[10px] text-slate-400">Top = Front</span>
       </div>
       <div className="space-y-1.5">
-        {[...elements].reverse().map((el) => {
-          const active = selectedElId === el.id;
+        {visibleElements.map((el) => {
+          const active = selectedElIds.includes(el.id);
           return (
             <div
               key={el.id}
-              className={`flex items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs transition ${
+              draggable
+              onDragStart={(event) => {
+                setDraggedLayerId(el.id);
+                setPreviewOrder([...elements].reverse().map((layer) => layer.id));
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', el.id);
+              }}
+              onDragEnter={() => {
+                setDropTargetId(el.id);
+                if (!draggedLayerId || draggedLayerId === el.id) return;
+                setPreviewOrder((current) => {
+                  if (!current) return current;
+                  const fromIndex = current.indexOf(draggedLayerId);
+                  const targetIndex = current.indexOf(el.id);
+                  if (fromIndex < 0 || targetIndex < 0) return current;
+                  const next = [...current];
+                  const [draggedId] = next.splice(fromIndex, 1);
+                  next.splice(targetIndex, 0, draggedId);
+                  return next;
+                });
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (draggedLayerId) {
+                  event.dataTransfer.dropEffect = 'move';
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const draggedId =
+                  event.dataTransfer.getData('text/plain') || draggedLayerId;
+                if (draggedId) reorderLayers(draggedId, el.id);
+                setDraggedLayerId(null);
+                setDropTargetId(null);
+                setPreviewOrder(null);
+              }}
+              onDragEnd={() => {
+                setDraggedLayerId(null);
+                setDropTargetId(null);
+                setPreviewOrder(null);
+              }}
+              className={`flex cursor-grab items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-xs transition active:cursor-grabbing ${
+                draggedLayerId === el.id ? 'opacity-50' : ''
+              } ${
+                dropTargetId === el.id && draggedLayerId !== el.id
+                  ? 'border-brand-400 ring-2 ring-brand-100'
+                  : ''
+              } ${
                 active
                   ? 'border-brand-500 bg-brand-50 text-brand-900 shadow-sm'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
+              title="Drag to reorder layer"
             >
+              <span className="shrink-0 text-slate-400" aria-hidden="true">
+                <GripVertical className="h-3.5 w-3.5" />
+              </span>
               <button
                 type="button"
-                onClick={() => onSelectElement(el.id)}
+                onClick={(event) => onSelectElement(el.id, event.shiftKey)}
                 className="flex-1 min-w-0 text-left truncate font-medium cursor-pointer"
                 aria-label={`Select layer ${el.label}`}
               >
